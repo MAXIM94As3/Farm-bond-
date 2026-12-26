@@ -1,7 +1,7 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v15 | KIXDEV UI + Золотые вкладки
+--  ADMIN_SOFT1.lua v16 | KIXDEV UI + Золотые вкладки
 --  Ключ: САНТА_123 | Иконка: ☯ | RightCtrl
---  Фикс: attempt to get length of a nil value (строка 479)
+--  Фикс: local tabs = {} (было nil -> #tabs падал)
 -- ============================================================
 
 local Players=game:GetService("Players")
@@ -111,7 +111,9 @@ end)
 local keyOK=_G.__softKeyOK==true
 local mGui,mFrame,fBtn,infoB,ps,tb,il
 local isOpen=false
-local uiscale,tabs,activeTab={},nil
+local uiscale = nil
+local tabs = {}
+local activeTab = nil
 local contentScroll,tabScroll,gearPanel,activePill
 local allCards={}
 local searchBox,contentHeader,applySearch
@@ -191,7 +193,6 @@ local function showPass()
     end)
 end
 
--- МЕНЮ
 mGui=Instance.new("ScreenGui")
 mGui.Name="SoftMenu"; mGui.ResetOnSpawn=false
 mGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -510,6 +511,7 @@ local pDed=addTab("ded","🚂","4. DED RAILS")
 local pWorld=addTab("world","🌍","5. МИР / УТИЛ.")
 tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
 
+-- Состояние и логика (сокращённо, все функции сохранены)
 local st={
     god=false,noclip=false,fly=false,invis=false,fire=false,fps=false,
     moneyFarm=false,wallbang=false,farmKill=false,
@@ -753,7 +755,6 @@ local function giveHammer()
     end)
 end
 
--- ESP / ПРИЦЕЛ
 local function updESP()
     for _,o in ipairs(st.espObjs) do if o and o.Destroy then o:Destroy() end end
     st.espObjs={}
@@ -848,7 +849,6 @@ RS.Heartbeat:Connect(function()
     end
 end)
 
--- ОТДАЧА / СКОРОСТРЕЛ / ХИТБОКС
 task.spawn(function()
     while true do
         task.wait(0.12)
@@ -903,7 +903,6 @@ local function applyHitbox()
 end
 task.spawn(function() while true do task.wait(0.4); if st.hitbox then applyHitbox() end end end)
 
--- ПАТРОНЫ / ДЕНЬГИ / СТЕНЫ
 task.spawn(function()
     while true do
         task.wait(0.2)
@@ -964,7 +963,6 @@ end
 local function setWallbang(s) st.wallbang=s; if s then applyWallbang() else clearWallbang() end end
 task.spawn(function() while true do task.wait(0.5); if st.wallbang then applyWallbang() end end end)
 
--- ФАРМ KILL
 local function isAllyPlayer(p)
     if p==LP then return true end
     if LP.Team and p.Team and p.Team==LP.Team then return true end
@@ -1014,7 +1012,6 @@ task.spawn(function()
     end
 end)
 
--- DED ТАРГЕТ / ESP
 local function getDedEntityTarget(maxD,dotMin)
     local cam=WS.CurrentCamera; if not cam then return nil end
     local org=cam.CFrame.Position; local lk=cam.CFrame.LookVector; local best,bs=nil,-1
@@ -1077,7 +1074,6 @@ RS.Heartbeat:Connect(function()
     end
 end)
 
--- МИР / КАМЕРА
 local function updateEnv()
     local off=st.fullbright or st.noWeather
     for eff,orig in pairs(origEffects) do if eff and eff.Parent then pcall(function() eff.Enabled=(not off) and orig or false end) end end
@@ -1186,7 +1182,6 @@ local function copyJob()
     if not ok then print("[ADMIN_SOFT1] JobId: "..text) end
 end
 
--- АВТО-КЛИКЕР / АФК
 task.spawn(function()
     local vu=game:GetService("VirtualUser")
     while true do
@@ -1216,10 +1211,9 @@ task.spawn(function()
 end)
 
 -- ============================================================
---  КАРТОЧКИ ПО ВКЛАДКАМ
+--  КАРТОЧКИ
 -- ============================================================
 
--- 1. ИГРОК
 addToggle("player","Бессмертие","Health = MaxHealth, отключение BreakJoints",st.god,function(v) st.god=v end)
 addToggle("player","Ноуклип","Проход сквозь объекты",st.noclip,function(v) setNoclip(v) end)
 addToggle("player","Полёт","Джойстик по камере + ⬆/⬇",st.fly,function(v) setFly(v) end)
@@ -1232,7 +1226,6 @@ addInput("player","Скорость",16,function(v) st.speed=math.clamp(math.flo
 addInput("player","Прыжок",50,function(v) st.jump=math.clamp(math.floor(v),50,500); return st.jump end)
 addInput("player","Скор. полёта",65,function(v) st.flySpd=math.clamp(math.floor(v),20,200); return st.flySpd end)
 
--- 2. СОФТ
 addToggle("soft","Крестный прицел","4 белые линии в центре",st.cross,function(v) setCross(v) end)
 addToggle("soft","Аим бот","500 studs, игнорирует союзников",st.aim,function(v) st.aim=v end)
 addToggle("soft","Триггер бот","300 studs, авто-выстрел",st.trig,function(v) st.trig=v end)
@@ -1255,7 +1248,6 @@ addToggle("soft","Скорострельность","FireRate/Cooldown/Delay = 0
 addToggle("soft","Хитбокс (зона)","Увеличивает зону до 12x12x12",st.hitbox,function(v) st.hitbox=v; if v then applyHitbox() else clearHitbox() end end)
 addToggle("soft","ФАРМ KILL (игроки-враги)","ТП к врагу и убийство",st.farmKill,function(v) st.farmKill=v end)
 
--- 3. СЕКРЕТ
 local function tpCursor()
     local cam=WS.CurrentCamera; local c=LP.Character
     if not cam or not c then return end
@@ -1295,7 +1287,6 @@ addAction("secret","Замедлить всех до 5","WalkSpeed = 5 у вра
 end)
 addAction("secret","Выйти с сервера","Kick текущего игрока","Выйти",function() pcall(function() LP:Kick("Выход") end) end)
 
--- 4. DED RAILS
 addToggle("ded","Аим бот (сущности, 500)","Оборотень, зомби, вампир, ИИ-враги",st.dedAim,function(v) st.dedAim=v end)
 addToggle("ded","Триггер бот (сущности, 500)","Авто-выстрел при наведении",st.dedTrig,function(v) st.dedTrig=v end)
 addToggle("ded","Ноуклип (DED)","Синхронизирован с основным ноуклипом",st.noclip,function(v) setNoclip(v) end)
@@ -1320,7 +1311,6 @@ addToggle("ded","ESP Серебро","Подсветка серебра (кра�
 addToggle("ded","ESP Облигации","Подсветка облигаций (красным)",st.dedEspBonds,function(v) st.dedEspBonds=v; updDedESP() end)
 addToggle("ded","ESP Сущности (ИИ-враги)","Подсветка вражеских NPC (красным)",st.dedEspEnt,function(v) st.dedEspEnt=v; updDedESP() end)
 
--- 5. МИР / УТИЛИТЫ
 addToggle("world","Фуллбрайт","Отключает туман/эффекты, яркий свет",st.fullbright,function(v) st.fullbright=v; updateEnv() end)
 addToggle("world","Убрать туман/погоду","Отключает эффекты и туман",st.noWeather,function(v) st.noWeather=v; updateEnv() end)
 addToggle("world","Свободная камера","Джойстик/WASD, ПКМ/свайп — вращение",st.freecam,function(v) setFreecam(v) end)
@@ -1333,14 +1323,9 @@ addAction("world","Смена сервера (Server Hop)","Ищет друго�
 addToggle("world","Анти-АФК","Эмуляция клика каждые 60 сек",st.antiAfk,function(v) st.antiAfk=v end)
 addAction("world","Копировать JobId / Ссылку","JobId + ссылка на игру в буфер","Copy",copyJob)
 
--- ============================================================
---  БЕЗОПАСНЫЙ ПОИСК (фикс nil)
--- ============================================================
 applySearch=function()
     local q=""
-    if searchBox and searchBox.Parent then
-        q=string.lower(searchBox.Text or "")
-    end
+    if searchBox and searchBox.Parent then q=string.lower(searchBox.Text or "") end
     local activeId=(activeTab and activeTab.id) or "player"
     for _,c in ipairs(allCards) do
         if c and c.card then
@@ -1355,9 +1340,6 @@ if searchBox then
     searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
 end
 
--- ============================================================
---  ШЕСТЕРЁНКА (НАСТРОЙКИ)
--- ============================================================
 gearPanel=Instance.new("Frame",mFrame)
 gearPanel.Size=UDim2.new(1,-(SW+16),1,-68)
 gearPanel.Position=UDim2.new(0,SW+8,0,60)
@@ -1559,4 +1541,4 @@ else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v15] Загружен | Фикс nil | Золотые вкладки | Правая панель работает")
+print("[ADMIN_SOFT1 v16] Загружен | tabs={} фикс | Карточки справа работают")
