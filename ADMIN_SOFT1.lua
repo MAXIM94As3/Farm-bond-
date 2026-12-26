@@ -1,6 +1,8 @@
 -- ============================================================
---  ADMIN_SOFT1.lua (Compact & Fixed)
+--  ADMIN_SOFT1.lua v4 | Dead Rails / 99 Nights style
 --  Ключ: САНТА_123 | Меню: RightCtrl / 🔥
+--  Вкладки: 👤 ИГРОК | 🎯 СОФТ | 😈 СЕКРЕТ
+--  Полёт: джойстик + камера (3D) + кнопки ⬆/⬇
 -- ============================================================
 
 local Players = game:GetService("Players")
@@ -31,12 +33,12 @@ local C = {
     W = Color3.fromRGB(255,255,255),
 }
 
--- СНЕГ
+-- СНЕГ (70 белых точек)
 local snow = Instance.new("ScreenGui", PG)
 snow.Name = "SnowGui"; snow.ResetOnSpawn = false
 snow.IgnoreGuiInset = true; snow.DisplayOrder = 0
 local flakes = {}
-for i=1,60 do
+for i = 1, 70 do
     local f = Instance.new("Frame", snow)
     local s = math.random(2,4)
     f.Size = UDim2.new(0,s,0,s); f.BackgroundColor3 = C.W
@@ -98,11 +100,15 @@ local function drag(fr, h)
     t.InputBegan:Connect(function(i)
         if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
             dn = true; ds = i.Position; sp = fr.Position
-            i.Changed:Connect(function() if i.UserInputState == Enum.UserInputState.End then dn = false end end)
+            i.Changed:Connect(function()
+                if i.UserInputState == Enum.UserInputState.End then dn = false end
+            end)
         end
     end)
     t.InputChanged:Connect(function(i)
-        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then di = i end
+        if i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch then
+            di = i
+        end
     end)
     UIS.InputChanged:Connect(function(i)
         if i == di and dn then
@@ -128,7 +134,7 @@ mGui = Instance.new("ScreenGui", PG)
 mGui.Name = "SoftMenu"; mGui.ResetOnSpawn = false; mGui.Enabled = false; mGui.DisplayOrder = 10
 
 mFrame = Instance.new("Frame", mGui)
-mFrame.Size = UDim2.new(0,310,0,340); mFrame.Position = UDim2.new(0,12,0,35)
+mFrame.Size = UDim2.new(0,310,0,345); mFrame.Position = UDim2.new(0,12,0,35)
 mFrame.BackgroundColor3 = C.BG; mFrame.BorderSizePixel = 0; mFrame.Active = true
 Instance.new("UICorner", mFrame).CornerRadius = UDim.new(0,12)
 local mst = Instance.new("UIStroke", mFrame); mst.Color = C.W; mst.Thickness = 1.5
@@ -177,10 +183,7 @@ cont.Size = UDim2.new(1,-SW,1,-30); cont.Position = UDim2.new(0,SW,0,30)
 cont.BackgroundColor3 = C.BG; cont.BorderSizePixel = 0
 cont.ClipsDescendants = true; cont.ZIndex = 2
 
--- ВКЛАДКИ И ПАНЕЛИ
 local tabs = {}
-local panels = {}
-
 local function selTab(id)
     _G.selectSoftTab = selTab
     for _, t in ipairs(tabs) do
@@ -200,28 +203,21 @@ local function addTab(id, emoji, label)
     btn.BackgroundColor3 = C.PANEL; btn.BorderSizePixel = 0
     btn.AutoButtonColor = false; btn.Text = ""; btn.ZIndex = 4
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
-
     local ic = Instance.new("TextLabel", btn)
     ic.Size = UDim2.new(1,0,0,38); ic.Position = UDim2.new(0,0,0,6)
     ic.BackgroundTransparency = 1; ic.Text = emoji
     ic.Font = Enum.Font.SourceSansBold; ic.TextSize = 26; ic.TextColor3 = C.W; ic.ZIndex = 5
-
     local lb = Instance.new("TextLabel", btn)
     lb.Size = UDim2.new(1,-4,0,26); lb.Position = UDim2.new(0,2,0,48)
     lb.BackgroundTransparency = 1; lb.Text = label
     lb.Font = Enum.Font.SourceSansBold; lb.TextSize = 10; lb.TextColor3 = C.W; lb.ZIndex = 5
-
     local ul = Instance.new("Frame", btn)
     ul.Name = "UL"; ul.Size = UDim2.new(0.8,0,0,2); ul.Position = UDim2.new(0.1,0,1,-3)
     ul.BackgroundColor3 = C.W; ul.BorderSizePixel = 0; ul.BackgroundTransparency = 0.7; ul.ZIndex = 5
-
     local panel = Instance.new("Frame", cont)
     panel.Size = UDim2.new(1,0,1,0); panel.BackgroundTransparency = 1
     panel.Visible = false; panel.ZIndex = 3
-
     table.insert(tabs, {id=id, btn=btn, panel=panel})
-    panels[id] = panel
-
     btn.MouseButton1Click:Connect(function() selTab(id) end)
     return panel
 end
@@ -230,7 +226,6 @@ local pPlayer = addTab("player", "👤", "1. ИГРОК")
 local pSoft = addTab("soft", "🎯", "2. СОФТ")
 local pSecret = addTab("secret", "😈", "3. СЕКРЕТ")
 
--- ХЕЛПЕР КНОПОК
 local function mkBtn(parent, text, x, y, w, h)
     local b = Instance.new("TextButton", parent)
     b.Size = UDim2.new(0,w,0,h or 22); b.Position = UDim2.new(0,x,0,y)
@@ -241,43 +236,74 @@ local function mkBtn(parent, text, x, y, w, h)
     local st = Instance.new("UIStroke", b); st.Color = C.W; st.Thickness = 1; st.Transparency = 0.3
     return b
 end
-local function btnOn(b, on)
-    b.BackgroundColor3 = on and C.RACT or C.RBTN
-end
+local function btnOn(b, on) b.BackgroundColor3 = on and C.RACT or C.RBTN end
 
--- ПЕРЕМЕННЫЕ ФУНКЦИЙ
 local st = {
     god=false, noclip=false, fly=false, invis=false, fire=false, fps=false,
+    moneyFarm=false, wallbang=false,
     esp=false, cross=false, aim=false, trig=false, ammo=false, hammer=false,
     speed=16, jump=50, flySpd=65, antiKick=false,
     flyVel=nil, flyForce=nil, flyGyro=nil, noclipConn=nil, fireEmit=nil,
-    espObjs={}, savedP={}, invisSaved={}, hammerCd=0
+    espObjs={}, savedP={}, invisSaved={}, hammerCd=0,
+    wallSaved={}, upH=false, dnH=false
 }
 
--- ПОЛЁТ
-local flyU = Instance.new("TextButton", mGui)
-flyU.Size = UDim2.new(0,42,0,42); flyU.Position = UDim2.new(1,-96,1,-116)
-flyU.BackgroundColor3 = C.RBTN; flyU.BorderSizePixel = 0; flyU.Text = "⬆"
-flyU.Font = Enum.Font.SourceSansBold; flyU.TextSize = 22; flyU.TextColor3 = C.W
-flyU.Visible = false; Instance.new("UICorner", flyU).CornerRadius = UDim.new(0,21)
-local flyD = Instance.new("TextButton", mGui)
-flyD.Size = UDim2.new(0,42,0,42); flyD.Position = UDim2.new(1,-96,1,-64)
-flyD.BackgroundColor3 = C.RBTN; flyD.BorderSizePixel = 0; flyD.Text = "⬇"
-flyD.Font = Enum.Font.SourceSansBold; flyD.TextSize = 22; flyD.TextColor3 = C.W
-flyD.Visible = false; Instance.new("UICorner", flyD).CornerRadius = UDim.new(0,21)
+local function low(n) return string.lower(tostring(n)) end
+local function hasAny(name, list)
+    local l = low(name)
+    for _, k in ipairs(list) do
+        if l:find(k, 1, true) then return true end
+    end
+    return false
+end
 
-local upH, dnH = false, false
-flyU.MouseButton1Down:Connect(function() upH = true end)
-flyU.MouseButton1Up:Connect(function() upH = false end)
-flyU.MouseLeave:Connect(function() upH = false end)
-flyD.MouseButton1Down:Connect(function() dnH = true end)
-flyD.MouseButton1Up:Connect(function() dnH = false end)
-flyD.MouseLeave:Connect(function() dnH = false end)
+local function isPlayerOrChar(obj)
+    local p = obj
+    while p and p ~= WS do
+        if p == LP or p == LP.Character then return true end
+        local ok = pcall(function() return Players:GetPlayerFromCharacter(p) end)
+        if ok and Players:GetPlayerFromCharacter(p) then return true end
+        p = p.Parent
+    end
+    return false
+end
+
+-- ПОЛЁТ: ТОЛЬКО ⬆ / ⬇ + ДЖОЙСТИК ПО КАМЕРЕ
+local flyU = Instance.new("TextButton", mGui)
+flyU.Size = UDim2.new(0,40,0,40); flyU.Position = UDim2.new(1,-90,1,-110)
+flyU.BackgroundColor3 = C.RBTN; flyU.BorderSizePixel = 0; flyU.Text = "⬆"
+flyU.Font = Enum.Font.SourceSansBold; flyU.TextSize = 20; flyU.TextColor3 = C.W
+flyU.Visible = false; flyU.Active = true
+Instance.new("UICorner", flyU).CornerRadius = UDim.new(0,20)
+
+local flyD = Instance.new("TextButton", mGui)
+flyD.Size = UDim2.new(0,40,0,40); flyD.Position = UDim2.new(1,-90,1,-62)
+flyD.BackgroundColor3 = C.RBTN; flyD.BorderSizePixel = 0; flyD.Text = "⬇"
+flyD.Font = Enum.Font.SourceSansBold; flyD.TextSize = 20; flyD.TextColor3 = C.W
+flyD.Visible = false; flyD.Active = true
+Instance.new("UICorner", flyD).CornerRadius = UDim.new(0,20)
+
+flyU.MouseButton1Down:Connect(function() st.upH = true end)
+flyU.MouseButton1Up:Connect(function() st.upH = false end)
+flyU.MouseLeave:Connect(function() st.upH = false end)
+flyD.MouseButton1Down:Connect(function() st.dnH = true end)
+flyD.MouseButton1Up:Connect(function() st.dnH = false end)
+flyD.MouseLeave:Connect(function() st.dnH = false end)
 
 local controls = nil
-pcall(function()
-    local pm = require(LP.PlayerScripts:WaitForChild("PlayerModule", 3))
-    controls = pm:GetControls()
+task.spawn(function()
+    for _ = 1, 15 do
+        local ok, res = pcall(function()
+            local ps = LP:FindFirstChild("PlayerScripts")
+            if not ps then return nil end
+            local pm = ps:FindFirstChild("PlayerModule")
+            if not pm then return nil end
+            local mod = require(pm)
+            return mod:GetControls()
+        end)
+        if ok and res then controls = res; break end
+        task.wait(0.5)
+    end
 end)
 
 local function setFly(s)
@@ -286,8 +312,9 @@ local function setFly(s)
     local h = c:FindFirstChildOfClass("Humanoid")
     if not rp or not h then return end
     st.fly = s
+    flyU.Visible = s; flyD.Visible = s
+
     if s then
-        flyU.Visible = true; flyD.Visible = true
         for _, p in ipairs(c:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end
         st.flyForce = Instance.new("BodyForce", rp)
         st.flyForce.Force = Vector3.new(0, rp.AssemblyMass*WS.Gravity, 0)
@@ -297,7 +324,6 @@ local function setFly(s)
         st.flyGyro.P = 3e3; st.flyGyro.MaxTorque = Vector3.new(0,5e4,0); st.flyGyro.CFrame = rp.CFrame
         h.WalkSpeed = 0
     else
-        flyU.Visible = false; flyD.Visible = false
         if st.flyForce then st.flyForce:Destroy(); st.flyForce = nil end
         if st.flyVel then st.flyVel:Destroy(); st.flyVel = nil end
         if st.flyGyro then st.flyGyro:Destroy(); st.flyGyro = nil end
@@ -310,29 +336,39 @@ RS.Heartbeat:Connect(function()
     if st.fly and st.flyVel and st.flyGyro then
         local c = LP.Character; if not c then return end
         local rp = c:FindFirstChild("HumanoidRootPart"); if not rp then return end
+        local cam = WS.CurrentCamera; if not cam then return end
         if st.flyForce then st.flyForce.Force = Vector3.new(0, rp.AssemblyMass*WS.Gravity, 0) end
+
         local mv = Vector3.new(0,0,0)
         if controls then
             local ok, v = pcall(function() return controls:GetMoveVector() end)
             if ok and v then mv = v end
         end
-        if mv.Magnitude < 0.01 and UIS.KeyboardEnabled then
+        if mv.Magnitude < 0.05 and UIS.KeyboardEnabled then
             if UIS:IsKeyDown(Enum.KeyCode.W) then mv += Vector3.new(0,0,-1) end
             if UIS:IsKeyDown(Enum.KeyCode.S) then mv += Vector3.new(0,0,1) end
             if UIS:IsKeyDown(Enum.KeyCode.A) then mv += Vector3.new(-1,0,0) end
             if UIS:IsKeyDown(Enum.KeyCode.D) then mv += Vector3.new(1,0,0) end
         end
-        local cam = WS.CurrentCamera
-        local wm = cam.CFrame:VectorToWorldSpace(Vector3.new(mv.X,0,mv.Z))
-        if wm.Magnitude > 0.05 then wm = wm.Unit * st.flySpd else wm = Vector3.new(0,0,0) end
+
+        -- Полное направление по камере (включая наклон вверх/вниз)
+        local worldDir = cam.CFrame:VectorToWorldSpace(Vector3.new(mv.X, 0, mv.Z))
+        local wm = Vector3.new(0,0,0)
+        if worldDir.Magnitude > 0.05 then
+            wm = worldDir.Unit * st.flySpd
+        end
+
         local vert = 0
-        if upH or UIS:IsKeyDown(Enum.KeyCode.Space) then vert = 1
-        elseif dnH or UIS:IsKeyDown(Enum.KeyCode.LeftControl) then vert = -1 end
+        if st.upH or UIS:IsKeyDown(Enum.KeyCode.Space) then vert = 1
+        elseif st.dnH or UIS:IsKeyDown(Enum.KeyCode.LeftControl) then vert = -1 end
+
         st.flyVel.Velocity = wm + Vector3.new(0, vert*45, 0)
+
+        -- Персонаж остаётся ровным по горизонтали, но смотрит куда камера
         local pos = rp.Position
-        local fl = Vector3.new(cam.CFrame.LookVector.X,0,cam.CFrame.LookVector.Z)
-        if fl.Magnitude < 0.01 then fl = Vector3.new(0,0,-1) end
-        st.flyGyro.CFrame = CFrame.lookAt(pos, pos+fl.Unit)
+        local flat = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+        if flat.Magnitude < 0.01 then flat = Vector3.new(0,0,-1) end
+        st.flyGyro.CFrame = CFrame.lookAt(pos, pos + flat.Unit)
     end
 end)
 
@@ -533,7 +569,7 @@ local function setCross(s)
     end
 end
 
--- AIMBOT
+-- AIM / TRIGGER
 local function getTarget(maxD)
     local cam = WS.CurrentCamera; if not cam then return nil end
     local org = cam.CFrame.Position; local lk = cam.CFrame.LookVector
@@ -580,7 +616,7 @@ task.spawn(function()
             for _, co in ipairs(conts) do
                 for _, d in ipairs(co:GetDescendants()) do
                     if d:IsA("IntValue") or d:IsA("NumberValue") then
-                        local n = d.Name:lower()
+                        local n = low(d.Name)
                         if n:find("ammo") or n:find("clip") or n:find("mag") or n:find("bullet") then
                             pcall(function() d.Value = 9999 end)
                         end
@@ -591,13 +627,90 @@ task.spawn(function()
     end
 end)
 
+-- +500 ДЕНЕГ / СЕК
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if st.moneyFarm then
+            local roots = {LP, LP:FindFirstChild("leaderstats"), LP:FindFirstChild("Stats"), LP:FindFirstChild("Values"), PG}
+            local names = {"money","cash","coin","diamond","gem","рубл","деньг","бабк","gold","золот","bond","dollar","доллар","$"}
+            for _, root in ipairs(roots) do
+                if root then
+                    for _, d in ipairs(root:GetDescendants()) do
+                        if d:IsA("IntValue") or d:IsA("NumberValue") then
+                            local n = low(d.Name)
+                            for _, k in ipairs(names) do
+                                if n:find(k, 1, true) then
+                                    pcall(function() d.Value = d.Value + 500 end)
+                                    break
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+            for _, attr in ipairs({"Money","Cash","Coins","Diamonds","Gems","Рубли","Деньги","Bonds","Gold"}) do
+                pcall(function()
+                    local cur = LP:GetAttribute(attr)
+                    if type(cur) == "number" then LP:SetAttribute(attr, cur + 500) end
+                end)
+            end
+        end
+    end
+end)
+
+-- СТРЕЛЬБА СКВОЗЬ СТЕНЫ
+local function isGroundPart(p)
+    local n = low(p.Name)
+    for _, k in ipairs({"ground","floor","baseplate","base","земл","пол","grass","трава"}) do
+        if n:find(k, 1, true) then return true end
+    end
+    return false
+end
+local function applyWallbang()
+    for _, d in ipairs(WS:GetDescendants()) do
+        if d:IsA("BasePart") and not isPlayerOrChar(d) and not isGroundPart(d) then
+            if st.wallSaved[d] == nil then
+                st.wallSaved[d] = {cc = d.CanCollide, ltm = d.LocalTransparencyModifier}
+            end
+            pcall(function()
+                d.CanCollide = false
+                if d.Size.X > 2 or d.Size.Y > 2 or d.Size.Z > 2 then
+                    d.LocalTransparencyModifier = math.max(d.LocalTransparencyModifier, 0.55)
+                end
+            end)
+        end
+    end
+end
+local function clearWallbang()
+    for p, data in pairs(st.wallSaved) do
+        if p and p.Parent then
+            pcall(function()
+                p.CanCollide = data.cc
+                p.LocalTransparencyModifier = data.ltm
+            end)
+        end
+    end
+    st.wallSaved = {}
+end
+local function setWallbang(s)
+    st.wallbang = s
+    if s then applyWallbang() else clearWallbang() end
+end
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if st.wallbang then applyWallbang() end
+    end
+end)
+
 -- MAIN LOOP
 RS.Heartbeat:Connect(function()
     local c = LP.Character
     local h = c and c:FindFirstChildOfClass("Humanoid")
     if h then
         if st.god then h.Health = h.MaxHealth; h.BreakJointsOnDeath = false end
-        if not st.fly and h.WalkSpeed ~= st.speed then h.WalkSpeed = st.speed end
+        if h.WalkSpeed ~= st.speed and not st.fly then h.WalkSpeed = st.speed end
         if st.fly and h.WalkSpeed ~= 0 then h.WalkSpeed = 0 end
         if h.UseJumpPower then
             if h.JumpPower ~= st.jump then h.JumpPower = st.jump end
@@ -639,6 +752,7 @@ local bFire = mkBtn(pPlayer, "Огонь сзади: ВЫКЛ", 5, y, hw, 22)
 local bFps = mkBtn(pPlayer, "Буст ФПС: ВЫКЛ", 5+hw+4, y, hw, 22); y += 26
 
 local bHam = mkBtn(pPlayer, "Бан Хаммер: НЕ ПОЛУЧЕН", 5, y, 202, 22); y += 26
+local bMoney = mkBtn(pPlayer, "+500 денег/сек: ВЫКЛ", 5, y, 202, 22); y += 26
 
 local function addInput(parent, labelTxt, defVal, yPos, cb)
     local l = Instance.new("TextLabel", parent)
@@ -676,6 +790,11 @@ bFly.MouseButton1Click:Connect(function() setFly(not st.fly); bFly.Text = "По�
 bInvis.MouseButton1Click:Connect(function() setInvis(not st.invis); bInvis.Text = "Невидимость: "..(st.invis and "ВКЛ" or "ВЫКЛ"); btnOn(bInvis, st.invis) end)
 bFire.MouseButton1Click:Connect(function() setFire(not st.fire); bFire.Text = "Огонь сзади: "..(st.fire and "ВКЛ" or "ВЫКЛ"); btnOn(bFire, st.fire) end)
 bFps.MouseButton1Click:Connect(function() setFpsBoost(not st.fps); bFps.Text = "Буст ФПС: "..(st.fps and "ВКЛ" or "ВЫКЛ"); btnOn(bFps, st.fps) end)
+bMoney.MouseButton1Click:Connect(function()
+    st.moneyFarm = not st.moneyFarm
+    bMoney.Text = "+500 денег/сек: "..(st.moneyFarm and "ВКЛ" or "ВЫКЛ")
+    btnOn(bMoney, st.moneyFarm)
+end)
 bHam.MouseButton1Click:Connect(function()
     st.hammer = not st.hammer
     if st.hammer then giveHammer(); bHam.Text = "Бан Хаммер: ПОЛУЧЕН"; btnOn(bHam, true)
@@ -690,13 +809,19 @@ local bCross = mkBtn(pSoft, "Крестный прицел: ВЫКЛ", 5, sy, 20
 local bAim = mkBtn(pSoft, "Аим бот: ВЫКЛ", 5, sy, hw, 22)
 local bTrig = mkBtn(pSoft, "Триггер бот: ВЫКЛ", 5+hw+4, sy, hw, 22); sy += 26
 local bEsp = mkBtn(pSoft, "ESP (белая обводка): ВЫКЛ", 5, sy, 202, 22); sy += 26
-local bAmmo = mkBtn(pSoft, "Беск. патроны: ВЫКЛ", 5, sy, 202, 22)
+local bAmmo = mkBtn(pSoft, "Беск. патроны: ВЫКЛ", 5, sy, 202, 22); sy += 26
+local bWall = mkBtn(pSoft, "Стрельба сквозь стены: ВЫКЛ", 5, sy, 202, 22)
 
 bCross.MouseButton1Click:Connect(function() setCross(not st.cross); bCross.Text = "Крестный прицел: "..(st.cross and "ВКЛ" or "ВЫКЛ"); btnOn(bCross, st.cross) end)
 bAim.MouseButton1Click:Connect(function() st.aim = not st.aim; bAim.Text = "Аим бот: "..(st.aim and "ВКЛ" or "ВЫКЛ"); btnOn(bAim, st.aim) end)
 bTrig.MouseButton1Click:Connect(function() st.trig = not st.trig; bTrig.Text = "Триггер бот: "..(st.trig and "ВКЛ" or "ВЫКЛ"); btnOn(bTrig, st.trig) end)
 bEsp.MouseButton1Click:Connect(function() st.esp = not st.esp; bEsp.Text = "ESP: "..(st.esp and "ВКЛ" or "ВЫКЛ"); btnOn(bEsp, st.esp); updESP() end)
 bAmmo.MouseButton1Click:Connect(function() st.ammo = not st.ammo; bAmmo.Text = "Беск. патроны: "..(st.ammo and "ВКЛ" or "ВЫКЛ"); btnOn(bAmmo, st.ammo) end)
+bWall.MouseButton1Click:Connect(function()
+    setWallbang(not st.wallbang)
+    bWall.Text = "Стрельба сквозь стены: "..(st.wallbang and "ВКЛ" or "ВЫКЛ")
+    btnOn(bWall, st.wallbang)
+end)
 
 -- ============================================================
 --  ВКЛАДКА 3: СЕКРЕТ
@@ -737,7 +862,7 @@ bSlowAll.MouseButton1Click:Connect(function()
 end)
 bLeave.MouseButton1Click:Connect(function() pcall(function() LP:Kick("Выход") end) end)
 
--- ШЕСТЕРЁНКА
+-- ШЕСТЕРЁНКА ⚙
 gearP = Instance.new("Frame", mGui)
 gearP.Size = UDim2.new(0,140,0,82); gearP.Position = UDim2.new(0, 326, 0, 35)
 gearP.BackgroundColor3 = C.PANEL; gearP.BorderSizePixel = 0; gearP.Visible = false; gearP.ZIndex = 15
@@ -789,12 +914,9 @@ bAntiK.MouseButton1Click:Connect(function()
     antiOn = not antiOn
     bAntiK.Text = "Антикик: "..(antiOn and "ВКЛ" or "ВЫКЛ")
     btnOn(bAntiK, antiOn)
-    if antiOn then
-        pcall(function() LP.Kick = function() end end)
-    end
+    if antiOn then pcall(function() LP.Kick = function() end end) end
 end)
 
--- РЕСПАВН
 LP.CharacterAdded:Connect(function(char)
     char:WaitForChild("HumanoidRootPart", 5); task.wait(0.2)
     if st.noclip then for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
@@ -810,11 +932,10 @@ UIS.InputBegan:Connect(function(i, gp)
     end
 end)
 
--- ВАЖНО: показываем первую вкладку сразу!
 selTab("player")
 
 if keyOK then
     blur.Enabled = false; ps:Destroy(); openM(); selTab("player")
 end
 
-print("[ADMIN_SOFT1] Загружен. Ключ: САНТА_123.")
+print("[ADMIN_SOFT1 v4] Загружен | Полёт 3D по камере + ⬆/⬇")
