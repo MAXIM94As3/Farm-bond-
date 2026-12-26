@@ -14,7 +14,6 @@ local Workspace = game:GetService("Workspace")
 local localPlayer = Players.LocalPlayer
 local playerGui = localPlayer:WaitForChild("PlayerGui")
 
--- ===== ID КАРТИНОК (если загрузишь в Roblox — впиши цифры ID) =====
 local IMAGES = {
     BACKGROUND = "",
     TAB_PLAYER = "",
@@ -32,7 +31,6 @@ if oldBlur then oldBlur:Destroy() end
 local blur = Instance.new("BlurEffect")
 blur.Size = 18; blur.Enabled = true; blur.Parent = Lighting
 
--- ===== ЦВЕТА =====
 local COL = {
     BG_BLACK    = Color3.fromRGB(0, 0, 0),
     BG_PANEL    = Color3.fromRGB(12, 6, 8),
@@ -43,13 +41,13 @@ local COL = {
 }
 
 -- ============================================================
---  СНЕГ (белые точки падают по экрану)
+--  СНЕГ
 -- ============================================================
 local snowGui = Instance.new("ScreenGui", playerGui)
 snowGui.Name = "SnowGui"
 snowGui.ResetOnSpawn = false
 snowGui.IgnoreGuiInset = true
-snowGui.DisplayOrder = 1
+snowGui.DisplayOrder = 0
 
 local snowflakes = {}
 for i = 1, 70 do
@@ -60,6 +58,7 @@ for i = 1, 70 do
     f.BorderSizePixel = 0
     f.BackgroundTransparency = math.random(10, 50) / 100
     f.Position = UDim2.new(math.random(), 0, -0.05, 0)
+    f.ZIndex = 1
     Instance.new("UICorner", f).CornerRadius = UDim.new(1, 0)
     table.insert(snowflakes, {
         frame = f,
@@ -85,7 +84,7 @@ end)
 -- ============================================================
 local passwordScreen = Instance.new("ScreenGui", playerGui)
 passwordScreen.Name = "PasswordScreen"; passwordScreen.ResetOnSpawn = false
-passwordScreen.DisplayOrder = 10
+passwordScreen.DisplayOrder = 20
 
 local pframe = Instance.new("Frame", passwordScreen)
 pframe.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -175,7 +174,7 @@ end
 -- ============================================================
 menuGui = Instance.new("ScreenGui", playerGui)
 menuGui.Name = "SoftMenu"; menuGui.ResetOnSpawn = false; menuGui.Enabled = false
-menuGui.DisplayOrder = 5
+menuGui.DisplayOrder = 10
 
 local MAIN_W, MAIN_H = 310, 340
 menuFrame = Instance.new("Frame", menuGui)
@@ -218,7 +217,6 @@ closeBtn.TextColor3 = COL.WHITE
 Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
 closeBtn.MouseButton1Click:Connect(closeMenu)
 
--- Плавающая квадратная кнопка с 🔥
 floatingBtn = Instance.new("TextButton", menuGui)
 floatingBtn.Size = UDim2.new(0, 38, 0, 38); floatingBtn.Position = UDim2.new(0, 10, 0.5, -19)
 floatingBtn.BackgroundColor3 = COL.RED_BTN; floatingBtn.BorderSizePixel = 0
@@ -237,6 +235,7 @@ sideBar.Size = UDim2.new(0, SIDE_W, 1, -30)
 sideBar.Position = UDim2.new(0, 0, 0, 30)
 sideBar.BackgroundColor3 = COL.BG_PANEL
 sideBar.BorderSizePixel = 0
+sideBar.ZIndex = 3
 
 local content = Instance.new("Frame", menuFrame)
 content.Size = UDim2.new(1, -SIDE_W, 1, -30)
@@ -244,6 +243,7 @@ content.Position = UDim2.new(0, SIDE_W, 0, 30)
 content.BackgroundColor3 = COL.BG_BLACK
 content.BorderSizePixel = 0
 content.ClipsDescendants = true
+content.ZIndex = 2
 
 if IMAGES.BACKGROUND ~= "" then
     local bg = Instance.new("ImageLabel", content)
@@ -256,13 +256,30 @@ if IMAGES.BACKGROUND ~= "" then
 end
 
 local tabs = {}
+local activeTabId = nil
+
+local function selectTab(id)
+    activeTabId = id
+    for _, t in ipairs(tabs) do
+        local on = (t.id == id)
+        t.panel.Visible = on
+        t.btn.BackgroundColor3 = on and COL.RED_DARK or COL.BG_PANEL
+        local ul = t.btn:FindFirstChild("Underline")
+        if ul then ul.BackgroundTransparency = on and 0 or 0.65 end
+    end
+end
+
 local function createTab(id, emoji, label, imgId)
     local btn = Instance.new("TextButton", sideBar)
     local idx = #tabs
     btn.Size = UDim2.new(1, 0, 0, 78)
     btn.Position = UDim2.new(0, 0, 0, idx * 78 + 2)
     btn.BackgroundColor3 = COL.BG_PANEL
-    btn.BorderSizePixel = 0; btn.AutoButtonColor = false; btn.Text = ""
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Active = true
+    btn.Text = ""
+    btn.ZIndex = 4
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 8)
 
     if imgId ~= "" then
@@ -272,12 +289,14 @@ local function createTab(id, emoji, label, imgId)
         img.BackgroundTransparency = 1
         img.Image = "rbxassetid://" .. imgId
         img.ScaleType = Enum.ScaleType.Fit
+        img.ZIndex = 5
     else
         local ic = Instance.new("TextLabel", btn)
         ic.Size = UDim2.new(1, 0, 0, 38)
         ic.Position = UDim2.new(0, 0, 0, 6)
         ic.BackgroundTransparency = 1; ic.Font = Enum.Font.SourceSansBold
         ic.TextSize = 26; ic.TextColor3 = COL.WHITE; ic.Text = emoji
+        ic.ZIndex = 5
     end
 
     local lb = Instance.new("TextLabel", btn)
@@ -286,6 +305,7 @@ local function createTab(id, emoji, label, imgId)
     lb.BackgroundTransparency = 1; lb.Font = Enum.Font.SourceSansBold
     lb.TextSize = 10; lb.TextColor3 = COL.WHITE; lb.Text = label
     lb.TextWrapped = true
+    lb.ZIndex = 5
 
     local uline = Instance.new("Frame", btn)
     uline.Size = UDim2.new(0.8, 0, 0, 2)
@@ -294,23 +314,17 @@ local function createTab(id, emoji, label, imgId)
     uline.BorderSizePixel = 0
     uline.Name = "Underline"
     uline.BackgroundTransparency = 0.65
+    uline.ZIndex = 5
 
     local panel = Instance.new("Frame", content)
     panel.Size = UDim2.new(1, 0, 1, 0)
     panel.BackgroundTransparency = 1
     panel.Visible = false
-    panel.ZIndex = 2
+    panel.ZIndex = 3
 
     table.insert(tabs, {id = id, btn = btn, panel = panel})
-    btn.MouseButton1Click:Connect(function()
-        for _, t in ipairs(tabs) do
-            local on = (t.id == id)
-            t.panel.Visible = on
-            t.btn.BackgroundColor3 = on and COL.RED_DARK or COL.BG_PANEL
-            local ul = t.btn:FindFirstChild("Underline")
-            if ul then ul.BackgroundTransparency = on and 0 or 0.65 end
-        end
-    end)
+    btn.MouseButton1Click:Connect(function() selectTab(id) end)
+    btn.Activated:Connect(function() selectTab(id) end)
     return panel
 end
 
@@ -329,7 +343,8 @@ local function makeBtn(parent, text, x, y, w, h)
     b.TextSize = 10
     b.TextColor3 = COL.WHITE
     b.Text = text
-    b.ZIndex = 3
+    b.Active = true
+    b.ZIndex = 4
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 
     local stroke = Instance.new("UIStroke", b)
@@ -343,7 +358,7 @@ local function makeBtn(parent, text, x, y, w, h)
     ul.Position = UDim2.new(0.075, 0, 1, -2)
     ul.BackgroundColor3 = COL.WHITE
     ul.BorderSizePixel = 0
-    ul.ZIndex = 4
+    ul.ZIndex = 5
 
     return b
 end
@@ -370,7 +385,6 @@ local savedParticles = {}
 local crosshairGui
 local invisibleSaved = {}
 
--- Антикик / FPS / Ping
 local antiKickEnabled = false
 local antiKickInstalled = false
 local function installAntiKick()
@@ -405,7 +419,7 @@ local function getPing()
     return 0
 end
 
--- ===== ПОЛЁТ (Dead Rails style) =====
+-- ===== ПОЛЁТ =====
 local flyUpBtn = Instance.new("TextButton", menuGui)
 flyUpBtn.Size = UDim2.new(0,42,0,42); flyUpBtn.Position = UDim2.new(1,-96,1,-116)
 flyUpBtn.BackgroundColor3 = COL.RED_BTN; flyUpBtn.BorderSizePixel = 0
@@ -784,7 +798,7 @@ UserInputService.InputBegan:Connect(function(input, gp)
     end
 end)
 
--- ===== ESP (БЕЛАЯ ТОЛСТАЯ ОБВОДКА) =====
+-- ===== ESP =====
 local function clearESP()
     for _, o in pairs(espObjects) do if o and o.Destroy then o:Destroy() end end
     espObjects = {}
@@ -834,7 +848,7 @@ local function toggleCrosshair(s)
         crosshairGui.Name = "CrosshairGui"
         crosshairGui.ResetOnSpawn = false
         crosshairGui.IgnoreGuiInset = true
-        crosshairGui.DisplayOrder = 8
+        crosshairGui.DisplayOrder = 15
 
         local function line(w, h, pos)
             local f = Instance.new("Frame", crosshairGui)
@@ -1050,7 +1064,7 @@ local spdL = Instance.new("TextLabel", panelPlayer)
 spdL.Size = UDim2.new(0, halfW, 0, 22); spdL.Position = UDim2.new(0, 5, 0, pY)
 spdL.BackgroundColor3 = COL.RED_DARK; spdL.BorderSizePixel = 0
 spdL.Font = Enum.Font.SourceSansBold; spdL.TextSize = 10; spdL.TextColor3 = COL.WHITE
-spdL.Text = "Скорость: 16"; spdL.ZIndex = 3
+spdL.Text = "Скорость: 16"; spdL.ZIndex = 4
 Instance.new("UICorner", spdL).CornerRadius = UDim.new(0, 6)
 
 local spdB = Instance.new("TextBox", panelPlayer)
@@ -1058,7 +1072,7 @@ spdB.Size = UDim2.new(0, halfW, 0, 22); spdB.Position = UDim2.new(0, 5 + halfW +
 spdB.BackgroundColor3 = COL.RED_BTN; spdB.BorderSizePixel = 0
 spdB.PlaceholderText = "12-500"; spdB.Text = ""; spdB.ClearTextOnFocus = false
 spdB.Font = Enum.Font.SourceSans; spdB.TextSize = 10; spdB.TextColor3 = COL.WHITE
-spdB.ZIndex = 3
+spdB.ZIndex = 4
 Instance.new("UICorner", spdB).CornerRadius = UDim.new(0, 6); pY += 26
 
 spdB.FocusLost:Connect(function()
@@ -1074,7 +1088,7 @@ local jmpL = Instance.new("TextLabel", panelPlayer)
 jmpL.Size = UDim2.new(0, halfW, 0, 22); jmpL.Position = UDim2.new(0, 5, 0, pY)
 jmpL.BackgroundColor3 = COL.RED_DARK; jmpL.BorderSizePixel = 0
 jmpL.Font = Enum.Font.SourceSansBold; jmpL.TextSize = 10; jmpL.TextColor3 = COL.WHITE
-jmpL.Text = "Прыжок: 50"; jmpL.ZIndex = 3
+jmpL.Text = "Прыжок: 50"; jmpL.ZIndex = 4
 Instance.new("UICorner", jmpL).CornerRadius = UDim.new(0, 6)
 
 local jmpB = Instance.new("TextBox", panelPlayer)
@@ -1082,7 +1096,7 @@ jmpB.Size = UDim2.new(0, halfW, 0, 22); jmpB.Position = UDim2.new(0, 5 + halfW +
 jmpB.BackgroundColor3 = COL.RED_BTN; jmpB.BorderSizePixel = 0
 jmpB.PlaceholderText = "50-500"; jmpB.Text = ""; jmpB.ClearTextOnFocus = false
 jmpB.Font = Enum.Font.SourceSans; jmpB.TextSize = 10; jmpB.TextColor3 = COL.WHITE
-jmpB.ZIndex = 3
+jmpB.ZIndex = 4
 Instance.new("UICorner", jmpB).CornerRadius = UDim.new(0, 6); pY += 26
 
 jmpB.FocusLost:Connect(function()
@@ -1098,7 +1112,7 @@ local flyL = Instance.new("TextLabel", panelPlayer)
 flyL.Size = UDim2.new(0, halfW, 0, 22); flyL.Position = UDim2.new(0, 5, 0, pY)
 flyL.BackgroundColor3 = COL.RED_DARK; flyL.BorderSizePixel = 0
 flyL.Font = Enum.Font.SourceSansBold; flyL.TextSize = 10; flyL.TextColor3 = COL.WHITE
-flyL.Text = "Скор. полёта: 65"; flyL.ZIndex = 3
+flyL.Text = "Скор. полёта: 65"; flyL.ZIndex = 4
 Instance.new("UICorner", flyL).CornerRadius = UDim.new(0, 6)
 
 local flyB = Instance.new("TextBox", panelPlayer)
@@ -1106,7 +1120,7 @@ flyB.Size = UDim2.new(0, halfW, 0, 22); flyB.Position = UDim2.new(0, 5 + halfW +
 flyB.BackgroundColor3 = COL.RED_BTN; flyB.BorderSizePixel = 0
 flyB.PlaceholderText = "20-200"; flyB.Text = ""; flyB.ClearTextOnFocus = false
 flyB.Font = Enum.Font.SourceSans; flyB.TextSize = 10; flyB.TextColor3 = COL.WHITE
-flyB.ZIndex = 3
+flyB.ZIndex = 4
 Instance.new("UICorner", flyB).CornerRadius = UDim.new(0, 6)
 
 flyB.FocusLost:Connect(function()
@@ -1232,6 +1246,7 @@ gearPanel.Position = UDim2.new(0, MAIN_W + 16, 0, 35)
 gearPanel.BackgroundColor3 = COL.BG_PANEL
 gearPanel.BorderSizePixel = 0
 gearPanel.Visible = false
+gearPanel.ZIndex = 15
 Instance.new("UICorner", gearPanel).CornerRadius = UDim.new(0, 8)
 local gstroke = Instance.new("UIStroke", gearPanel); gstroke.Color = COL.WHITE; gstroke.Thickness = 1
 makeDraggable(gearPanel)
@@ -1260,6 +1275,7 @@ infoBox.BackgroundTransparency = 0.15
 infoBox.BorderSizePixel = 0
 infoBox.Active = true
 infoBox.Visible = false
+infoBox.ZIndex = 15
 Instance.new("UICorner", infoBox).CornerRadius = UDim.new(0, 7)
 makeDraggable(infoBox)
 
@@ -1326,10 +1342,14 @@ UserInputService.InputBegan:Connect(function(input, gp)
     end
 end)
 
-tabs[1].btn.MouseButton1Click:Fire()
+-- Открываем первую вкладку (БЕЗ :Fire(), чтобы не было ошибки)
+selectTab("player")
 
 if keyAccepted then
-    blur.Enabled = false; passwordScreen:Destroy(); openMenu()
+    blur.Enabled = false
+    passwordScreen:Destroy()
+    openMenu()
+    selectTab("player")
 end
 
 print("[ADMIN_SOFT1] Загружен. Ключ: САНТА_123.")
