@@ -1,7 +1,8 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v8 | Dead Rails / 99 Nights style
---  Ключ: САНТА_123 | Меню: RightCtrl / 🔥
+--  ADMIN_SOFT1.lua v9 | Dead Rails / 99 Nights style
+--  Ключ: САНТА_123 | Меню: RightCtrl / ☯
 --  Вкладки: 1.ИГРОК | 2.СОФТ | 3.СЕКРЕТ | 4.DED RAILS | 5.МИР/УТИЛИТЫ
+--  UI в gethui()/CoreGui (фикс исчезновения меню)
 -- ============================================================
 
 local Players = game:GetService("Players")
@@ -17,14 +18,33 @@ local Http = game:GetService("HttpService")
 local LP = Players.LocalPlayer
 local PG = LP:WaitForChild("PlayerGui")
 
+-- ЗАЩИЩЁННЫЙ РОДИТЕЛЬ ДЛЯ UI
+local uiParent = PG
+pcall(function()
+    if gethui then
+        uiParent = gethui()
+    elseif syn and syn.protect_gui then
+        uiParent = game:GetService("CoreGui")
+    else
+        local ok, cg = pcall(function() return game:GetService("CoreGui") end)
+        if ok and cg then uiParent = cg end
+    end
+end)
+
 for _, n in ipairs({"PasswordScreen", "SoftMenu", "SnowGui", "CrosshairGui"}) do
     local o = PG:FindFirstChild(n)
     if o then o:Destroy() end
+    if uiParent and uiParent ~= PG then
+        local o2 = uiParent:FindFirstChild(n)
+        if o2 then o2:Destroy() end
+    end
 end
-local ob = Lighting:FindFirstChildOfClass("BlurEffect")
-if ob then ob:Destroy() end
+
+local oldBlur = Lighting:FindFirstChildOfClass("BlurEffect")
+if oldBlur then oldBlur:Destroy() end
 local blur = Instance.new("BlurEffect", Lighting)
 blur.Size = 18
+blur.Enabled = false
 
 local C = {
     BG = Color3.fromRGB(0,0,0),
@@ -35,7 +55,6 @@ local C = {
     W = Color3.fromRGB(255,255,255),
 }
 
--- СОХРАНЕНИЕ ОРИГИНАЛЬНЫХ НАСТРОЕК СВЕТА
 local origLight = {
     Brightness = Lighting.Brightness,
     Ambient = Lighting.Ambient,
@@ -53,9 +72,11 @@ for _, d in ipairs(Lighting:GetDescendants()) do
 end
 
 -- СНЕГ (70 белых точек)
-local snow = Instance.new("ScreenGui", PG)
+local snow = Instance.new("ScreenGui")
 snow.Name = "SnowGui"; snow.ResetOnSpawn = false
 snow.IgnoreGuiInset = true; snow.DisplayOrder = 0
+snow.Parent = uiParent
+
 local flakes = {}
 for i = 1, 70 do
     local f = Instance.new("Frame", snow)
@@ -77,41 +98,11 @@ RS.RenderStepped:Connect(function(dt)
     end
 end)
 
--- ПАРОЛЬ
-local ps = Instance.new("ScreenGui", PG)
-ps.Name = "PasswordScreen"; ps.ResetOnSpawn = false; ps.DisplayOrder = 20
-local pf = Instance.new("Frame", ps)
-pf.AnchorPoint = Vector2.new(0.5,0.5); pf.Position = UDim2.new(0.5,0,0.5,0)
-pf.Size = UDim2.new(0,250,0,120); pf.BackgroundColor3 = C.PANEL; pf.BorderSizePixel = 0
-Instance.new("UICorner", pf).CornerRadius = UDim.new(0,12)
-local pst = Instance.new("UIStroke", pf); pst.Color = C.W; pst.Thickness = 1.5
-local tl = Instance.new("TextLabel", pf)
-tl.Size = UDim2.new(1,0,0,34); tl.BackgroundTransparency = 1
-tl.Text = "Введите ключ:"; tl.Font = Enum.Font.SourceSansBold; tl.TextSize = 20; tl.TextColor3 = C.W
-local tb = Instance.new("TextBox", pf)
-tb.Size = UDim2.new(1,-20,0,34); tb.Position = UDim2.new(0,10,0,42)
-tb.PlaceholderText = "САНТА_123"; tb.Text = ""; tb.ClearTextOnFocus = false
-tb.BackgroundColor3 = C.RDARK; tb.BorderSizePixel = 0; tb.TextColor3 = C.W
-tb.Font = Enum.Font.SourceSans; tb.TextSize = 18
-Instance.new("UICorner", tb).CornerRadius = UDim.new(0,8)
-local il = Instance.new("TextLabel", pf)
-il.Size = UDim2.new(1,0,0,26); il.Position = UDim2.new(0,0,1,-28)
-il.BackgroundTransparency = 1; il.Text = ""; il.TextColor3 = C.RACT; il.TextSize = 13
-il.Font = Enum.Font.SourceSansItalic
-
 local keyOK = _G.__softKeyOK == true
 local mGui, mFrame, fBtn, gearP, infoB, gearBtn
 local isOpen = false
-
-local function openM()
-    if not mGui then return end
-    mGui.Enabled = true; mFrame.Visible = true; fBtn.Visible = false; isOpen = true
-end
-local function closeM()
-    if not mGui then return end
-    mFrame.Visible = false; if gearP then gearP.Visible = false end
-    fBtn.Visible = true; isOpen = false
-end
+local ps, pf, tb, il
+local openM, closeM
 
 local function drag(fr, h)
     local t = h or fr
@@ -137,29 +128,87 @@ local function drag(fr, h)
     end)
 end
 
-tb.FocusLost:Connect(function(ep)
-    if not ep then return end
-    if tb.Text:lower() == "санта_123" then
-        keyOK = true; _G.__softKeyOK = true
-        blur.Enabled = false; ps:Destroy(); openM()
-        if _G.selectSoftTab then _G.selectSoftTab("player") end
-    else
-        il.Text = "Неверный ключ!"; task.wait(1.2); il.Text = ""; tb.Text = ""
-    end
-end)
+-- ОКНО КЛЮЧА (МОЖНО ВЫЗВАТЬ ПОВТОРНО)
+local function showPass()
+    if keyOK then return end
+    if ps and ps.Parent then return end
+    blur.Enabled = true
+
+    ps = Instance.new("ScreenGui")
+    ps.Name = "PasswordScreen"
+    ps.ResetOnSpawn = false
+    ps.DisplayOrder = 999
+    ps.IgnoreGuiInset = true
+    ps.Parent = uiParent
+
+    pf = Instance.new("Frame", ps)
+    pf.AnchorPoint = Vector2.new(0.5,0.5)
+    pf.Position = UDim2.new(0.5,0,0.5,0)
+    pf.Size = UDim2.new(0,250,0,120)
+    pf.BackgroundColor3 = C.PANEL
+    pf.BorderSizePixel = 0
+    Instance.new("UICorner", pf).CornerRadius = UDim.new(0,12)
+    local pst = Instance.new("UIStroke", pf)
+    pst.Color = C.W; pst.Thickness = 1.5
+
+    local tl = Instance.new("TextLabel", pf)
+    tl.Size = UDim2.new(1,0,0,34); tl.BackgroundTransparency = 1
+    tl.Text = "Введите ключ:"
+    tl.Font = Enum.Font.SourceSansBold; tl.TextSize = 20; tl.TextColor3 = C.W
+
+    tb = Instance.new("TextBox", pf)
+    tb.Size = UDim2.new(1,-20,0,34); tb.Position = UDim2.new(0,10,0,42)
+    tb.PlaceholderText = "САНТА_123"; tb.Text = ""; tb.ClearTextOnFocus = false
+    tb.BackgroundColor3 = C.RDARK; tb.BorderSizePixel = 0; tb.TextColor3 = C.W
+    tb.Font = Enum.Font.SourceSans; tb.TextSize = 18
+    Instance.new("UICorner", tb).CornerRadius = UDim.new(0,8)
+
+    il = Instance.new("TextLabel", pf)
+    il.Size = UDim2.new(1,0,0,26); il.Position = UDim2.new(0,0,1,-28)
+    il.BackgroundTransparency = 1; il.Text = ""
+    il.TextColor3 = C.RACT; il.TextSize = 13
+    il.Font = Enum.Font.SourceSansItalic
+
+    tb.FocusLost:Connect(function(ep)
+        if not ep then return end
+        if tb.Text:lower() == "санта_123" then
+            keyOK = true
+            _G.__softKeyOK = true
+            blur.Enabled = false
+            if ps then ps:Destroy(); ps = nil end
+            openM()
+            if _G.selectSoftTab then _G.selectSoftTab("player") end
+        else
+            il.Text = "Неверный ключ!"
+            task.wait(1.2)
+            if il then il.Text = "" end
+            if tb then tb.Text = "" end
+        end
+    end)
+end
 
 -- ГЛАВНОЕ МЕНЮ
-mGui = Instance.new("ScreenGui", PG)
-mGui.Name = "SoftMenu"; mGui.ResetOnSpawn = false; mGui.Enabled = false; mGui.DisplayOrder = 10
+mGui = Instance.new("ScreenGui")
+mGui.Name = "SoftMenu"
+mGui.ResetOnSpawn = false
+mGui.DisplayOrder = 50
+mGui.Enabled = false
+mGui.Parent = uiParent
 
 mFrame = Instance.new("Frame", mGui)
-mFrame.Size = UDim2.new(0,310,0,360); mFrame.Position = UDim2.new(0,12,0,35)
-mFrame.BackgroundColor3 = C.BG; mFrame.BorderSizePixel = 0; mFrame.Active = true
+mFrame.Size = UDim2.new(0,310,0,360)
+mFrame.Position = UDim2.new(0,12,0,35)
+mFrame.BackgroundColor3 = C.BG
+mFrame.BorderSizePixel = 0
+mFrame.Active = true
 Instance.new("UICorner", mFrame).CornerRadius = UDim.new(0,12)
-local mst = Instance.new("UIStroke", mFrame); mst.Color = C.W; mst.Thickness = 1.5
+local mst = Instance.new("UIStroke", mFrame)
+mst.Color = C.W; mst.Thickness = 1.5
 
 local top = Instance.new("Frame", mFrame)
-top.Size = UDim2.new(1,0,0,30); top.BackgroundColor3 = C.RDARK; top.BorderSizePixel = 0
+top.Size = UDim2.new(1,0,0,30)
+top.BackgroundColor3 = C.RDARK
+top.BorderSizePixel = 0
 Instance.new("UICorner", top).CornerRadius = UDim.new(0,12)
 drag(mFrame, top)
 
@@ -180,27 +229,64 @@ clBtn.Size = UDim2.new(0,22,0,22); clBtn.Position = UDim2.new(1,-25,0,4)
 clBtn.BackgroundColor3 = C.RACT; clBtn.BorderSizePixel = 0; clBtn.Text = "✕"
 clBtn.Font = Enum.Font.SourceSansBold; clBtn.TextSize = 13; clBtn.TextColor3 = C.W
 Instance.new("UICorner", clBtn).CornerRadius = UDim.new(0,6)
-clBtn.MouseButton1Click:Connect(closeM)
 
+-- ИКОНКА ☯
 fBtn = Instance.new("TextButton", mGui)
-fBtn.Size = UDim2.new(0,38,0,38); fBtn.Position = UDim2.new(0,10,0.5,-19)
-fBtn.BackgroundColor3 = C.RBTN; fBtn.BorderSizePixel = 0; fBtn.Text = "🔥"
-fBtn.Font = Enum.Font.SourceSansBold; fBtn.TextSize = 20; fBtn.TextColor3 = C.W
-fBtn.Visible = false; fBtn.Active = true
+fBtn.Size = UDim2.new(0,38,0,38)
+fBtn.Position = UDim2.new(0,10,0.5,-19)
+fBtn.BackgroundColor3 = C.RBTN
+fBtn.BorderSizePixel = 0
+fBtn.Text = "☯"
+fBtn.Font = Enum.Font.SourceSansBold
+fBtn.TextSize = 22
+fBtn.TextColor3 = C.W
+fBtn.Visible = false
+fBtn.Active = true
 Instance.new("UICorner", fBtn).CornerRadius = UDim.new(0,8)
-local fst = Instance.new("UIStroke", fBtn); fst.Color = C.W; fst.Thickness = 1.5
-fBtn.MouseButton1Click:Connect(openM)
+local fst = Instance.new("UIStroke", fBtn)
+fst.Color = C.W; fst.Thickness = 1.5
 drag(fBtn)
+
+openM = function()
+    if not mGui then return end
+    mGui.Enabled = true
+    mFrame.Visible = true
+    fBtn.Visible = false
+    isOpen = true
+end
+
+closeM = function()
+    if not mGui then return end
+    mFrame.Visible = false
+    if gearP then gearP.Visible = false end
+    fBtn.Visible = true
+    isOpen = false
+end
+
+clBtn.MouseButton1Click:Connect(function() closeM() end)
+fBtn.MouseButton1Click:Connect(function()
+    if not keyOK then
+        showPass()
+    else
+        openM()
+    end
+end)
 
 local SW = 94
 local side = Instance.new("Frame", mFrame)
-side.Size = UDim2.new(0,SW,1,-30); side.Position = UDim2.new(0,0,0,30)
-side.BackgroundColor3 = C.PANEL; side.BorderSizePixel = 0; side.ZIndex = 3
+side.Size = UDim2.new(0,SW,1,-30)
+side.Position = UDim2.new(0,0,0,30)
+side.BackgroundColor3 = C.PANEL
+side.BorderSizePixel = 0
+side.ZIndex = 3
 
 local cont = Instance.new("Frame", mFrame)
-cont.Size = UDim2.new(1,-SW,1,-30); cont.Position = UDim2.new(0,SW,0,30)
-cont.BackgroundColor3 = C.BG; cont.BorderSizePixel = 0
-cont.ClipsDescendants = true; cont.ZIndex = 2
+cont.Size = UDim2.new(1,-SW,1,-30)
+cont.Position = UDim2.new(0,SW,0,30)
+cont.BackgroundColor3 = C.BG
+cont.BorderSizePixel = 0
+cont.ClipsDescendants = true
+cont.ZIndex = 2
 
 local tabs = {}
 local function selTab(id)
@@ -218,24 +304,50 @@ _G.selectSoftTab = selTab
 local function addTab(id, emoji, label)
     local idx = #tabs
     local btn = Instance.new("TextButton", side)
-    btn.Size = UDim2.new(1,0,0,64); btn.Position = UDim2.new(0,0,0,idx*64+2)
-    btn.BackgroundColor3 = C.PANEL; btn.BorderSizePixel = 0
-    btn.AutoButtonColor = false; btn.Text = ""; btn.ZIndex = 4
+    btn.Size = UDim2.new(1,0,0,64)
+    btn.Position = UDim2.new(0,0,0,idx*64+2)
+    btn.BackgroundColor3 = C.PANEL
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Text = ""
+    btn.ZIndex = 4
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
+
     local ic = Instance.new("TextLabel", btn)
-    ic.Size = UDim2.new(1,0,0,32); ic.Position = UDim2.new(0,0,0,3)
-    ic.BackgroundTransparency = 1; ic.Text = emoji
-    ic.Font = Enum.Font.SourceSansBold; ic.TextSize = 22; ic.TextColor3 = C.W; ic.ZIndex = 5
+    ic.Size = UDim2.new(1,0,0,32)
+    ic.Position = UDim2.new(0,0,0,3)
+    ic.BackgroundTransparency = 1
+    ic.Text = emoji
+    ic.Font = Enum.Font.SourceSansBold
+    ic.TextSize = 22
+    ic.TextColor3 = C.W
+    ic.ZIndex = 5
+
     local lb = Instance.new("TextLabel", btn)
-    lb.Size = UDim2.new(1,-4,0,20); lb.Position = UDim2.new(0,2,0,38)
-    lb.BackgroundTransparency = 1; lb.Text = label
-    lb.Font = Enum.Font.SourceSansBold; lb.TextSize = 8; lb.TextColor3 = C.W; lb.ZIndex = 5
+    lb.Size = UDim2.new(1,-4,0,20)
+    lb.Position = UDim2.new(0,2,0,38)
+    lb.BackgroundTransparency = 1
+    lb.Text = label
+    lb.Font = Enum.Font.SourceSansBold
+    lb.TextSize = 8
+    lb.TextColor3 = C.W
+    lb.ZIndex = 5
+
     local ul = Instance.new("Frame", btn)
-    ul.Name = "UL"; ul.Size = UDim2.new(0.8,0,0,2); ul.Position = UDim2.new(0.1,0,1,-3)
-    ul.BackgroundColor3 = C.W; ul.BorderSizePixel = 0; ul.BackgroundTransparency = 0.7; ul.ZIndex = 5
+    ul.Name = "UL"
+    ul.Size = UDim2.new(0.8,0,0,2)
+    ul.Position = UDim2.new(0.1,0,1,-3)
+    ul.BackgroundColor3 = C.W
+    ul.BorderSizePixel = 0
+    ul.BackgroundTransparency = 0.7
+    ul.ZIndex = 5
+
     local panel = Instance.new("Frame", cont)
-    panel.Size = UDim2.new(1,0,1,0); panel.BackgroundTransparency = 1
-    panel.Visible = false; panel.ZIndex = 3
+    panel.Size = UDim2.new(1,0,1,0)
+    panel.BackgroundTransparency = 1
+    panel.Visible = false
+    panel.ZIndex = 3
+
     table.insert(tabs, {id=id, btn=btn, panel=panel})
     btn.MouseButton1Click:Connect(function() selTab(id) end)
     return panel
@@ -249,12 +361,19 @@ local pWorld = addTab("world", "🌍", "5. МИР / УТИЛ.")
 
 local function mkBtn(parent, text, x, y, w, h)
     local b = Instance.new("TextButton", parent)
-    b.Size = UDim2.new(0,w,0,h or 22); b.Position = UDim2.new(0,x,0,y)
-    b.BackgroundColor3 = C.RBTN; b.BorderSizePixel = 0
-    b.Font = Enum.Font.SourceSansBold; b.TextSize = 10; b.TextColor3 = C.W
-    b.Text = text; b.Active = true; b.ZIndex = 4
+    b.Size = UDim2.new(0,w,0,h or 22)
+    b.Position = UDim2.new(0,x,0,y)
+    b.BackgroundColor3 = C.RBTN
+    b.BorderSizePixel = 0
+    b.Font = Enum.Font.SourceSansBold
+    b.TextSize = 10
+    b.TextColor3 = C.W
+    b.Text = text
+    b.Active = true
+    b.ZIndex = 4
     Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
-    local st = Instance.new("UIStroke", b); st.Color = C.W; st.Thickness = 1; st.Transparency = 0.3
+    local s = Instance.new("UIStroke", b)
+    s.Color = C.W; s.Thickness = 1; s.Transparency = 0.3
     return b
 end
 local function btnOn(b, on) b.BackgroundColor3 = on and C.RACT or C.RBTN end
@@ -294,17 +413,29 @@ end
 
 -- ПОЛЁТ
 local flyU = Instance.new("TextButton", mGui)
-flyU.Size = UDim2.new(0,40,0,40); flyU.Position = UDim2.new(1,-90,1,-110)
-flyU.BackgroundColor3 = C.RBTN; flyU.BorderSizePixel = 0; flyU.Text = "⬆"
-flyU.Font = Enum.Font.SourceSansBold; flyU.TextSize = 20; flyU.TextColor3 = C.W
-flyU.Visible = false; flyU.Active = true
+flyU.Size = UDim2.new(0,40,0,40)
+flyU.Position = UDim2.new(1,-90,1,-110)
+flyU.BackgroundColor3 = C.RBTN
+flyU.BorderSizePixel = 0
+flyU.Text = "⬆"
+flyU.Font = Enum.Font.SourceSansBold
+flyU.TextSize = 20
+flyU.TextColor3 = C.W
+flyU.Visible = false
+flyU.Active = true
 Instance.new("UICorner", flyU).CornerRadius = UDim.new(0,20)
 
 local flyD = Instance.new("TextButton", mGui)
-flyD.Size = UDim2.new(0,40,0,40); flyD.Position = UDim2.new(1,-90,1,-62)
-flyD.BackgroundColor3 = C.RBTN; flyD.BorderSizePixel = 0; flyD.Text = "⬇"
-flyD.Font = Enum.Font.SourceSansBold; flyD.TextSize = 20; flyD.TextColor3 = C.W
-flyD.Visible = false; flyD.Active = true
+flyD.Size = UDim2.new(0,40,0,40)
+flyD.Position = UDim2.new(1,-90,1,-62)
+flyD.BackgroundColor3 = C.RBTN
+flyD.BorderSizePixel = 0
+flyD.Text = "⬇"
+flyD.Font = Enum.Font.SourceSansBold
+flyD.TextSize = 20
+flyD.TextColor3 = C.W
+flyD.Visible = false
+flyD.Active = true
 Instance.new("UICorner", flyD).CornerRadius = UDim.new(0,20)
 
 flyU.MouseButton1Down:Connect(function() st.upH = true end)
@@ -343,9 +474,12 @@ local function setFly(s)
         st.flyForce = Instance.new("BodyForce", rp)
         st.flyForce.Force = Vector3.new(0, rp.AssemblyMass*WS.Gravity, 0)
         st.flyVel = Instance.new("BodyVelocity", rp)
-        st.flyVel.Velocity = Vector3.new(0,0,0); st.flyVel.MaxForce = Vector3.new(5e4,5e4,5e4)
+        st.flyVel.Velocity = Vector3.new(0,0,0)
+        st.flyVel.MaxForce = Vector3.new(5e4,5e4,5e4)
         st.flyGyro = Instance.new("BodyGyro", rp)
-        st.flyGyro.P = 3e3; st.flyGyro.MaxTorque = Vector3.new(0,5e4,0); st.flyGyro.CFrame = rp.CFrame
+        st.flyGyro.P = 3e3
+        st.flyGyro.MaxTorque = Vector3.new(0,5e4,0)
+        st.flyGyro.CFrame = rp.CFrame
         h.WalkSpeed = 0
     else
         if st.flyForce then st.flyForce:Destroy(); st.flyForce = nil end
@@ -421,7 +555,8 @@ local function setInvis(s)
         st.invisSaved = {}
         for _, p in ipairs(c:GetDescendants()) do
             if p:IsA("BasePart") or p:IsA("Decal") then
-                st.invisSaved[p] = p.Transparency; p.Transparency = 1
+                st.invisSaved[p] = p.Transparency
+                p.Transparency = 1
             end
         end
     else
@@ -441,7 +576,8 @@ local function setFire(s)
         att.Position = Vector3.new(0,0,2.5)
         local f = Instance.new("ParticleEmitter", att)
         f.Texture = "rbxassetid://243660358"; f.Rate = 45
-        f.Lifetime = NumberRange.new(0.4,0.8); f.Speed = NumberRange.new(2,5)
+        f.Lifetime = NumberRange.new(0.4,0.8)
+        f.Speed = NumberRange.new(2,5)
         f.SpreadAngle = Vector2.new(25,25)
         f.Size = NumberSequence.new({NumberSequenceKeypoint.new(0,1.5), NumberSequenceKeypoint.new(1,0)})
         f.Color = ColorSequence.new(Color3.fromRGB(255,200,50), Color3.fromRGB(255,60,0))
@@ -459,11 +595,14 @@ local function setFpsBoost(s)
         st.savedP = {}
         for _, d in ipairs(WS:GetDescendants()) do
             if d:IsA("ParticleEmitter") or d:IsA("Trail") or d:IsA("Smoke") or d:IsA("Fire") then
-                table.insert(st.savedP, {o=d, e=d.Enabled}); pcall(function() d.Enabled = false end)
+                table.insert(st.savedP, {o=d, e=d.Enabled})
+                pcall(function() d.Enabled = false end)
             end
         end
     else
-        for _, i in ipairs(st.savedP) do if i.o and i.o.Parent then pcall(function() i.o.Enabled = i.e end) end end
+        for _, i in ipairs(st.savedP) do
+            if i.o and i.o.Parent then pcall(function() i.o.Enabled = i.e end) end
+        end
         st.savedP = {}
     end
 end
@@ -471,27 +610,40 @@ end
 -- BAN HAMMER
 local function buildHammer(parent)
     local h = Instance.new("Part", parent)
-    h.Size = Vector3.new(0.4,4.2,0.4); h.Color = Color3.fromRGB(18,18,18)
-    h.Material = Enum.Material.Metal; h.CanCollide = false
+    h.Size = Vector3.new(0.4,4.2,0.4)
+    h.Color = Color3.fromRGB(18,18,18)
+    h.Material = Enum.Material.Metal
+    h.CanCollide = false
     local hd = Instance.new("Part", parent)
-    hd.Shape = Enum.PartType.Cylinder; hd.Size = Vector3.new(2.8,2.3,2.3)
-    hd.Color = Color3.fromRGB(35,80,190); hd.Material = Enum.Material.Metal; hd.CanCollide = false
+    hd.Shape = Enum.PartType.Cylinder
+    hd.Size = Vector3.new(2.8,2.3,2.3)
+    hd.Color = Color3.fromRGB(35,80,190)
+    hd.Material = Enum.Material.Metal
+    hd.CanCollide = false
     hd.CFrame = h.CFrame * CFrame.new(0,2.2,0)
     local b1 = Instance.new("Part", parent)
-    b1.Shape = Enum.PartType.Cylinder; b1.Size = Vector3.new(0.45,2.55,2.55)
-    b1.Color = Color3.fromRGB(45,45,52); b1.Material = Enum.Material.Metal; b1.CanCollide = false
+    b1.Shape = Enum.PartType.Cylinder
+    b1.Size = Vector3.new(0.45,2.55,2.55)
+    b1.Color = Color3.fromRGB(45,45,52)
+    b1.Material = Enum.Material.Metal
+    b1.CanCollide = false
     b1.CFrame = h.CFrame * CFrame.new(1.35,2.2,0)
-    local b2 = b1:Clone(); b2.CFrame = h.CFrame * CFrame.new(-1.35,2.2,0); b2.Parent = parent
+    local b2 = b1:Clone()
+    b2.CFrame = h.CFrame * CFrame.new(-1.35,2.2,0)
+    b2.Parent = parent
     for i=1,8 do
         local sp = Instance.new("Part", parent)
-        sp.Size = Vector3.new(0.6,0.15,0.15); sp.Color = Color3.fromRGB(10,10,10)
-        sp.Material = Enum.Material.Metal; sp.CanCollide = false
+        sp.Size = Vector3.new(0.6,0.15,0.15)
+        sp.Color = Color3.fromRGB(10,10,10)
+        sp.Material = Enum.Material.Metal
+        sp.CanCollide = false
         local y = -1.6 + (i-1)*0.45
         sp.CFrame = h.CFrame * CFrame.new((i%2==0) and 0.3 or -0.3, y, 0)
     end
     for _, p in ipairs(parent:GetChildren()) do
         if p:IsA("BasePart") and p ~= h then
-            local w = Instance.new("WeldConstraint"); w.Part0 = h; w.Part1 = p; w.Parent = h
+            local w = Instance.new("WeldConstraint")
+            w.Part0 = h; w.Part1 = p; w.Parent = h
         end
     end
     return h
@@ -506,7 +658,9 @@ local function giveHammer()
         if o2 then o2:Destroy() end
     end
     local tool = Instance.new("Tool", bp)
-    tool.Name = "Бан Хаммер"; tool.RequiresHandle = true; tool.CanBeDropped = false
+    tool.Name = "Бан Хаммер"
+    tool.RequiresHandle = true
+    tool.CanBeDropped = false
     buildHammer(tool)
     tool.Activated:Connect(function()
         if st.hammer then
@@ -530,8 +684,11 @@ local function giveHammer()
                 z.Size = Vector3.new(0.2,30,30)
                 z.Orientation = Vector3.new(0,0,90)
                 z.Position = Vector3.new(pos.X, pos.Y - 2.7, pos.Z)
-                z.Color = Color3.fromRGB(255,30,30); z.Material = Enum.Material.Neon
-                z.Transparency = 0.45; z.Anchored = true; z.CanCollide = false
+                z.Color = Color3.fromRGB(255,30,30)
+                z.Material = Enum.Material.Neon
+                z.Transparency = 0.45
+                z.Anchored = true
+                z.CanCollide = false
                 task.spawn(function()
                     for _=1,10 do
                         for _, p in ipairs(Players:GetPlayers()) do
@@ -564,13 +721,20 @@ local function updESP()
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP and p.Character then
             local hl = Instance.new("Highlight", mGui)
-            hl.Adornee = p.Character; hl.FillTransparency = 1
-            hl.OutlineTransparency = 0; hl.OutlineColor = C.W
+            hl.Adornee = p.Character
+            hl.FillTransparency = 1
+            hl.OutlineTransparency = 0
+            hl.OutlineColor = C.W
             table.insert(st.espObjs, hl)
         end
     end
 end
-task.spawn(function() while true do task.wait(1); if st.esp then updESP() end end end)
+task.spawn(function()
+    while true do
+        task.wait(1)
+        if st.esp then updESP() end
+    end
+end)
 
 -- CROSSHAIR
 local chGui
@@ -578,13 +742,18 @@ local function setCross(s)
     st.cross = s
     if s then
         if chGui then chGui:Destroy() end
-        chGui = Instance.new("ScreenGui", PG); chGui.Name = "CrosshairGui"
-        chGui.ResetOnSpawn = false; chGui.IgnoreGuiInset = true; chGui.DisplayOrder = 15
+        chGui = Instance.new("ScreenGui")
+        chGui.Name = "CrosshairGui"
+        chGui.ResetOnSpawn = false
+        chGui.IgnoreGuiInset = true
+        chGui.DisplayOrder = 60
+        chGui.Parent = uiParent
         for _, d in ipairs({{2,10,0.5,-1,0.5,-16},{2,10,0.5,-1,0.5,6},{10,2,0.5,-16,0.5,-1},{10,2,0.5,6,0.5,-1}}) do
             local f = Instance.new("Frame", chGui)
             f.Size = UDim2.new(0,d[1],0,d[2])
             f.Position = UDim2.new(d[3],d[4],d[5],d[6])
-            f.BackgroundColor3 = C.W; f.BorderSizePixel = 0
+            f.BackgroundColor3 = C.W
+            f.BorderSizePixel = 0
         end
     else
         if chGui then chGui:Destroy(); chGui = nil end
@@ -594,7 +763,8 @@ end
 -- AIM / TRIGGER ПО ИГРОКАМ
 local function getTarget(maxD)
     local cam = WS.CurrentCamera; if not cam then return nil end
-    local org = cam.CFrame.Position; local lk = cam.CFrame.LookVector
+    local org = cam.CFrame.Position
+    local lk = cam.CFrame.LookVector
     local best, bd = nil, -1
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP and p.Character then
@@ -615,14 +785,18 @@ end
 RS.RenderStepped:Connect(function()
     if st.aim then
         local t = getTarget(500)
-        if t then local cam = WS.CurrentCamera; cam.CFrame = CFrame.lookAt(cam.CFrame.Position, t.Position) end
+        if t then
+            local cam = WS.CurrentCamera
+            cam.CFrame = CFrame.lookAt(cam.CFrame.Position, t.Position)
+        end
     end
 end)
 RS.Heartbeat:Connect(function()
     if st.trig then
         local t = getTarget(300)
         if t then
-            local c = LP.Character; local tl = c and c:FindFirstChildOfClass("Tool")
+            local c = LP.Character
+            local tl = c and c:FindFirstChildOfClass("Tool")
             if tl then pcall(function() tl:Activate() end) end
         end
     end
@@ -636,7 +810,8 @@ task.spawn(function()
             local c = LP.Character
             local conts = {}
             if c then table.insert(conts, c) end
-            local bp = LP:FindFirstChildOfClass("Backpack"); if bp then table.insert(conts, bp) end
+            local bp = LP:FindFirstChildOfClass("Backpack")
+            if bp then table.insert(conts, bp) end
             for _, co in ipairs(conts) do
                 for _, d in ipairs(co:GetDescendants()) do
                     if d:IsA("IntValue") or d:IsA("NumberValue") then
@@ -801,7 +976,10 @@ task.spawn(function()
                         end)
                         if ok then
                             task.wait(0.05)
-                            pcall(function() t.hum:TakeDamage(999999); t.hum.Health = 0 end)
+                            pcall(function()
+                                t.hum:TakeDamage(999999)
+                                t.hum.Health = 0
+                            end)
                             local tool = LP.Character:FindFirstChildOfClass("Tool")
                             if tool then pcall(function() tool:Activate() end) end
                             st.killCd = tick()
@@ -813,7 +991,7 @@ task.spawn(function()
     end
 end)
 
--- DED RAILS: СУЩНОСТИ
+-- DED RAILS СУЩНОСТИ
 local DED_ENT_WORDS = {
     "оборот","werewolf","зомби","zombie","медлен","slow","быстр","fast",
     "вампир","vampire","enemy","враг","монстр","monster","сущност","undead","walker","horde"
@@ -923,9 +1101,7 @@ RS.Heartbeat:Connect(function()
     end
 end)
 
--- ============================================================
---  ВИЗУАЛ / КАМЕРА / СЕРВЕР
--- ============================================================
+-- ВИЗУАЛ / КАМЕРА / СЕРВЕР
 local function updateEnv()
     local wantEffectsOff = st.fullbright or st.noWeather
     for eff, orig in pairs(origEffects) do
@@ -960,7 +1136,6 @@ end
 local function setFullbright(s) st.fullbright = s; updateEnv() end
 local function setNoWeather(s) st.noWeather = s; updateEnv() end
 
--- FREECAM
 local fcTouchLast = nil
 local function setFreecam(s)
     local cam = WS.CurrentCamera
@@ -1030,7 +1205,6 @@ UIS.InputEnded:Connect(function(i)
     if i.UserInputType == Enum.UserInputType.Touch then fcTouchLast = nil end
 end)
 
--- UNLOCK CAMERA
 local origMaxZoom, origMinZoom = nil, nil
 local function setUnlockCam(s)
     st.unlockCam = s
@@ -1051,14 +1225,12 @@ local function setUnlockCam(s)
     end
 end
 
--- FOV
 local function setFov(v)
     st.fov = math.clamp(math.floor(v), 70, 120)
     local cam = WS.CurrentCamera
     if cam then cam.FieldOfView = st.fov end
 end
 
--- REJOIN / SERVER HOP
 local function rejoin()
     pcall(function()
         TS:TeleportToPlaceInstance(game.PlaceId, game.JobId, LP)
@@ -1086,7 +1258,6 @@ local function serverHop()
     end
 end
 
--- ANTI-AFK
 task.spawn(function()
     while true do
         task.wait(60)
@@ -1100,7 +1271,6 @@ task.spawn(function()
     end
 end)
 
--- COPY JOBID / LINK
 local function copyJob()
     local text = game.JobId .. "\nhttps://www.roblox.com/games/"..game.PlaceId
     local ok = pcall(function()
@@ -1139,15 +1309,14 @@ local function tpCursor()
     local cam = WS.CurrentCamera; local c = LP.Character
     if not cam or not c then return end
     local ray = cam:ViewportPointToRay(cam.ViewportSize.X/2, cam.ViewportSize.Y/2)
-    local rp = RaycastParams.new(); rp.FilterType = Enum.RaycastFilterType.Exclude
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
     rp.FilterDescendantsInstances = {c}
     local hit = WS:Raycast(ray.Origin, ray.Direction*2000, rp)
     if hit then tpChar(hit.Position + Vector3.new(0,3,0)) end
 end
 
--- ============================================================
---  1. ИГРОК
--- ============================================================
+-- 1. ИГРОК
 local hw = math.floor((310-SW-8)/2) - 4
 local y = 8
 
@@ -1165,15 +1334,29 @@ local bMoney = mkBtn(pPlayer, "+500 Cash/Coins/сек: ВЫКЛ", 5, y, 202, 22)
 
 local function addInput(parent, labelTxt, defVal, yPos, cb)
     local l = Instance.new("TextLabel", parent)
-    l.Size = UDim2.new(0,hw,0,22); l.Position = UDim2.new(0,5,0,yPos)
-    l.BackgroundColor3 = C.RDARK; l.BorderSizePixel = 0; l.Text = labelTxt..": "..defVal
-    l.Font = Enum.Font.SourceSansBold; l.TextSize = 10; l.TextColor3 = C.W; l.ZIndex = 4
+    l.Size = UDim2.new(0,hw,0,22)
+    l.Position = UDim2.new(0,5,0,yPos)
+    l.BackgroundColor3 = C.RDARK
+    l.BorderSizePixel = 0
+    l.Text = labelTxt..": "..defVal
+    l.Font = Enum.Font.SourceSansBold
+    l.TextSize = 10
+    l.TextColor3 = C.W
+    l.ZIndex = 4
     Instance.new("UICorner", l).CornerRadius = UDim.new(0,6)
+
     local b = Instance.new("TextBox", parent)
-    b.Size = UDim2.new(0,hw,0,22); b.Position = UDim2.new(0,5+hw+4,0,yPos)
-    b.BackgroundColor3 = C.RBTN; b.BorderSizePixel = 0; b.PlaceholderText = "Ввод"
-    b.Text = ""; b.ClearTextOnFocus = false; b.Font = Enum.Font.SourceSans
-    b.TextSize = 10; b.TextColor3 = C.W; b.ZIndex = 4
+    b.Size = UDim2.new(0,hw,0,22)
+    b.Position = UDim2.new(0,5+hw+4,0,yPos)
+    b.BackgroundColor3 = C.RBTN
+    b.BorderSizePixel = 0
+    b.PlaceholderText = "Ввод"
+    b.Text = ""
+    b.ClearTextOnFocus = false
+    b.Font = Enum.Font.SourceSans
+    b.TextSize = 10
+    b.TextColor3 = C.W
+    b.ZIndex = 4
     Instance.new("UICorner", b).CornerRadius = UDim.new(0,6)
     b.FocusLost:Connect(function()
         local v = tonumber(b.Text)
@@ -1182,23 +1365,50 @@ local function addInput(parent, labelTxt, defVal, yPos, cb)
 end
 
 addInput(pPlayer, "Скорость", 16, y, function(v, l)
-    st.speed = math.clamp(math.floor(v), 12, 500); l.Text = "Скорость: "..st.speed
+    st.speed = math.clamp(math.floor(v), 12, 500)
+    l.Text = "Скорость: "..st.speed
 end); y += 26
 
 addInput(pPlayer, "Прыжок", 50, y, function(v, l)
-    st.jump = math.clamp(math.floor(v), 50, 500); l.Text = "Прыжок: "..st.jump
+    st.jump = math.clamp(math.floor(v), 50, 500)
+    l.Text = "Прыжок: "..st.jump
 end); y += 26
 
 addInput(pPlayer, "Скор. полёта", 65, y, function(v, l)
-    st.flySpd = math.clamp(math.floor(v), 20, 200); l.Text = "Скор. полёта: "..st.flySpd
+    st.flySpd = math.clamp(math.floor(v), 20, 200)
+    l.Text = "Скор. полёта: "..st.flySpd
 end)
 
-bGod.MouseButton1Click:Connect(function() st.god = not st.god; bGod.Text = "Бессмертие: "..(st.god and "ВКЛ" or "ВЫКЛ"); btnOn(bGod, st.god) end)
-bNoclip.MouseButton1Click:Connect(function() setNoclip(not st.noclip); bNoclip.Text = "Ноуклип: "..(st.noclip and "ВКЛ" or "ВЫКЛ"); btnOn(bNoclip, st.noclip) end)
-bFly.MouseButton1Click:Connect(function() setFly(not st.fly); bFly.Text = "Полёт: "..(st.fly and "ВКЛ" or "ВЫКЛ"); btnOn(bFly, st.fly) end)
-bInvis.MouseButton1Click:Connect(function() setInvis(not st.invis); bInvis.Text = "Невидимость: "..(st.invis and "ВКЛ" or "ВЫКЛ"); btnOn(bInvis, st.invis) end)
-bFire.MouseButton1Click:Connect(function() setFire(not st.fire); bFire.Text = "Огонь сзади: "..(st.fire and "ВКЛ" or "ВЫКЛ"); btnOn(bFire, st.fire) end)
-bFps.MouseButton1Click:Connect(function() setFpsBoost(not st.fps); bFps.Text = "Буст ФПС: "..(st.fps and "ВКЛ" or "ВЫКЛ"); btnOn(bFps, st.fps) end)
+bGod.MouseButton1Click:Connect(function()
+    st.god = not st.god
+    bGod.Text = "Бессмертие: "..(st.god and "ВКЛ" or "ВЫКЛ")
+    btnOn(bGod, st.god)
+end)
+bNoclip.MouseButton1Click:Connect(function()
+    setNoclip(not st.noclip)
+    bNoclip.Text = "Ноуклип: "..(st.noclip and "ВКЛ" or "ВЫКЛ")
+    btnOn(bNoclip, st.noclip)
+end)
+bFly.MouseButton1Click:Connect(function()
+    setFly(not st.fly)
+    bFly.Text = "Полёт: "..(st.fly and "ВКЛ" or "ВЫКЛ")
+    btnOn(bFly, st.fly)
+end)
+bInvis.MouseButton1Click:Connect(function()
+    setInvis(not st.invis)
+    bInvis.Text = "Невидимость: "..(st.invis and "ВКЛ" or "ВЫКЛ")
+    btnOn(bInvis, st.invis)
+end)
+bFire.MouseButton1Click:Connect(function()
+    setFire(not st.fire)
+    bFire.Text = "Огонь сзади: "..(st.fire and "ВКЛ" or "ВЫКЛ")
+    btnOn(bFire, st.fire)
+end)
+bFps.MouseButton1Click:Connect(function()
+    setFpsBoost(not st.fps)
+    bFps.Text = "Буст ФПС: "..(st.fps and "ВКЛ" or "ВЫКЛ")
+    btnOn(bFps, st.fps)
+end)
 bMoney.MouseButton1Click:Connect(function()
     st.moneyFarm = not st.moneyFarm
     bMoney.Text = "+500 Cash/Coins/сек: "..(st.moneyFarm and "ВКЛ" or "ВЫКЛ")
@@ -1210,9 +1420,7 @@ bHam.MouseButton1Click:Connect(function()
     else bHam.Text = "Бан Хаммер: НЕ ПОЛУЧЕН"; btnOn(bHam, false) end
 end)
 
--- ============================================================
---  2. СОФТ
--- ============================================================
+-- 2. СОФТ
 local sy = 8
 local bCross = mkBtn(pSoft, "Крестный прицел: ВЫКЛ", 5, sy, 202, 22); sy += 26
 local bAim = mkBtn(pSoft, "Аим бот: ВЫКЛ", 5, sy, hw, 22)
@@ -1222,11 +1430,32 @@ local bAmmo = mkBtn(pSoft, "Беск. патроны: ВЫКЛ", 5, sy, 202, 22)
 local bWall = mkBtn(pSoft, "Стрельба сквозь стены: ВЫКЛ", 5, sy, 202, 22); sy += 26
 local bFarmKill = mkBtn(pSoft, "ФАРМ KILL (игроки-враги): ВЫКЛ", 5, sy, 202, 22)
 
-bCross.MouseButton1Click:Connect(function() setCross(not st.cross); bCross.Text = "Крестный прицел: "..(st.cross and "ВКЛ" or "ВЫКЛ"); btnOn(bCross, st.cross) end)
-bAim.MouseButton1Click:Connect(function() st.aim = not st.aim; bAim.Text = "Аим бот: "..(st.aim and "ВКЛ" or "ВЫКЛ"); btnOn(bAim, st.aim) end)
-bTrig.MouseButton1Click:Connect(function() st.trig = not st.trig; bTrig.Text = "Триггер бот: "..(st.trig and "ВКЛ" or "ВЫКЛ"); btnOn(bTrig, st.trig) end)
-bEsp.MouseButton1Click:Connect(function() st.esp = not st.esp; bEsp.Text = "ESP: "..(st.esp and "ВКЛ" or "ВЫКЛ"); btnOn(bEsp, st.esp); updESP() end)
-bAmmo.MouseButton1Click:Connect(function() st.ammo = not st.ammo; bAmmo.Text = "Беск. патроны: "..(st.ammo and "ВКЛ" or "ВЫКЛ"); btnOn(bAmmo, st.ammo) end)
+bCross.MouseButton1Click:Connect(function()
+    setCross(not st.cross)
+    bCross.Text = "Крестный прицел: "..(st.cross and "ВКЛ" or "ВЫКЛ")
+    btnOn(bCross, st.cross)
+end)
+bAim.MouseButton1Click:Connect(function()
+    st.aim = not st.aim
+    bAim.Text = "Аим бот: "..(st.aim and "ВКЛ" or "ВЫКЛ")
+    btnOn(bAim, st.aim)
+end)
+bTrig.MouseButton1Click:Connect(function()
+    st.trig = not st.trig
+    bTrig.Text = "Триггер бот: "..(st.trig and "ВКЛ" or "ВЫКЛ")
+    btnOn(bTrig, st.trig)
+end)
+bEsp.MouseButton1Click:Connect(function()
+    st.esp = not st.esp
+    bEsp.Text = "ESP: "..(st.esp and "ВКЛ" or "ВЫКЛ")
+    btnOn(bEsp, st.esp)
+    updESP()
+end)
+bAmmo.MouseButton1Click:Connect(function()
+    st.ammo = not st.ammo
+    bAmmo.Text = "Беск. патроны: "..(st.ammo and "ВКЛ" or "ВЫКЛ")
+    btnOn(bAmmo, st.ammo)
+end)
 bWall.MouseButton1Click:Connect(function()
     setWallbang(not st.wallbang)
     bWall.Text = "Стрельба сквозь стены: "..(st.wallbang and "ВКЛ" or "ВЫКЛ")
@@ -1238,9 +1467,7 @@ bFarmKill.MouseButton1Click:Connect(function()
     btnOn(bFarmKill, st.farmKill)
 end)
 
--- ============================================================
---  3. СЕКРЕТ
--- ============================================================
+-- 3. СЕКРЕТ
 local ey = 8
 local bTpCur = mkBtn(pSecret, "ТП по прицелу", 5, ey, 202, 22); ey += 26
 local bTpAll = mkBtn(pSecret, "Телепортировать всех ко мне", 5, ey, 202, 22); ey += 26
@@ -1255,7 +1482,11 @@ bTpAll.MouseButton1Click:Connect(function()
     for _, p in ipairs(Players:GetPlayers()) do
         if not isAllyPlayer(p) and p.Character then
             local th = p.Character:FindFirstChild("HumanoidRootPart")
-            if th then pcall(function() p.Character:PivotTo(hrp.CFrame * CFrame.new(math.random(-4,4),0,math.random(-4,4))) end) end
+            if th then
+                pcall(function()
+                    p.Character:PivotTo(hrp.CFrame * CFrame.new(math.random(-4,4),0,math.random(-4,4)))
+                end)
+            end
         end
     end
 end)
@@ -1275,21 +1506,24 @@ bSlowAll.MouseButton1Click:Connect(function()
         end
     end
 end)
-bLeave.MouseButton1Click:Connect(function() pcall(function() LP:Kick("Выход") end) end)
+bLeave.MouseButton1Click:Connect(function()
+    pcall(function() LP:Kick("Выход") end)
+end)
 
--- ============================================================
---  4. DED RAILS
--- ============================================================
+-- 4. DED RAILS
 local dy = 8
 local bDedAim = mkBtn(pDed, "Аим бот (сущности, 500): ВЫКЛ", 5, dy, 202, 22); dy += 26
 local bDedTrig = mkBtn(pDed, "Триггер бот (сущности, 500): ВЫКЛ", 5, dy, 202, 22); dy += 26
 local bDedNoclip = mkBtn(pDed, "Ноуклип (DED): ВЫКЛ", 5, dy, 202, 22); dy += 28
 
 local dedEspLabel = Instance.new("TextLabel", pDed)
-dedEspLabel.Size = UDim2.new(1,-10,0,18); dedEspLabel.Position = UDim2.new(0,5,0,dy)
+dedEspLabel.Size = UDim2.new(1,-10,0,18)
+dedEspLabel.Position = UDim2.new(0,5,0,dy)
 dedEspLabel.BackgroundTransparency = 1
 dedEspLabel.Text = "ESP (всё красным):"
-dedEspLabel.Font = Enum.Font.SourceSansBold; dedEspLabel.TextSize = 10; dedEspLabel.TextColor3 = C.W
+dedEspLabel.Font = Enum.Font.SourceSansBold
+dedEspLabel.TextSize = 10
+dedEspLabel.TextColor3 = C.W
 dedEspLabel.TextXAlignment = Enum.TextXAlignment.Left
 dy += 20
 
@@ -1340,9 +1574,7 @@ bDedEspEnt.MouseButton1Click:Connect(function()
     updDedESP()
 end)
 
--- ============================================================
---  5. МИР / УТИЛИТЫ
--- ============================================================
+-- 5. МИР / УТИЛИТЫ
 local wy = 6
 local bFull = mkBtn(pWorld, "Фуллбрайт: ВЫКЛ", 5, wy, 202, 23); wy += 26
 local bNoWeather = mkBtn(pWorld, "Убрать туман/погоду: ВЫКЛ", 5, wy, 202, 23); wy += 26
@@ -1350,17 +1582,29 @@ local bFreecam = mkBtn(pWorld, "Свободная камера: ВЫКЛ", 5, w
 local bUnlockCam = mkBtn(pWorld, "Вид от 3-го лица: ВЫКЛ", 5, wy, 202, 23); wy += 26
 
 local fovLabel = Instance.new("TextLabel", pWorld)
-fovLabel.Size = UDim2.new(0,160,0,22); fovLabel.Position = UDim2.new(0,5,0,wy)
-fovLabel.BackgroundColor3 = C.RDARK; fovLabel.BorderSizePixel = 0
+fovLabel.Size = UDim2.new(0,160,0,22)
+fovLabel.Position = UDim2.new(0,5,0,wy)
+fovLabel.BackgroundColor3 = C.RDARK
+fovLabel.BorderSizePixel = 0
 fovLabel.Text = "Поле зрения (FOV): 70"
-fovLabel.Font = Enum.Font.SourceSansBold; fovLabel.TextSize = 10; fovLabel.TextColor3 = C.W; fovLabel.ZIndex = 4
+fovLabel.Font = Enum.Font.SourceSansBold
+fovLabel.TextSize = 10
+fovLabel.TextColor3 = C.W
+fovLabel.ZIndex = 4
 Instance.new("UICorner", fovLabel).CornerRadius = UDim.new(0,6)
 
 local fovBox = Instance.new("TextBox", pWorld)
-fovBox.Size = UDim2.new(0,38,0,22); fovBox.Position = UDim2.new(0,168,0,wy)
-fovBox.BackgroundColor3 = C.RBTN; fovBox.BorderSizePixel = 0; fovBox.PlaceholderText = "70-120"
-fovBox.Text = ""; fovBox.ClearTextOnFocus = false
-fovBox.Font = Enum.Font.SourceSansBold; fovBox.TextSize = 10; fovBox.TextColor3 = C.W; fovBox.ZIndex = 4
+fovBox.Size = UDim2.new(0,38,0,22)
+fovBox.Position = UDim2.new(0,168,0,wy)
+fovBox.BackgroundColor3 = C.RBTN
+fovBox.BorderSizePixel = 0
+fovBox.PlaceholderText = "70-120"
+fovBox.Text = ""
+fovBox.ClearTextOnFocus = false
+fovBox.Font = Enum.Font.SourceSansBold
+fovBox.TextSize = 10
+fovBox.TextColor3 = C.W
+fovBox.ZIndex = 4
 Instance.new("UICorner", fovBox).CornerRadius = UDim.new(0,6)
 fovBox.FocusLost:Connect(function()
     local v = tonumber(fovBox.Text)
@@ -1406,18 +1650,27 @@ bAntiAfk.MouseButton1Click:Connect(function()
 end)
 bCopy.MouseButton1Click:Connect(function() copyJob() end)
 
--- ШЕСТЕРЁНКА ⚙
+-- ШЕСТЕРЁНКА
 gearP = Instance.new("Frame", mGui)
-gearP.Size = UDim2.new(0,140,0,82); gearP.Position = UDim2.new(0, 326, 0, 35)
-gearP.BackgroundColor3 = C.PANEL; gearP.BorderSizePixel = 0; gearP.Visible = false; gearP.ZIndex = 15
+gearP.Size = UDim2.new(0,140,0,82)
+gearP.Position = UDim2.new(0, 326, 0, 35)
+gearP.BackgroundColor3 = C.PANEL
+gearP.BorderSizePixel = 0
+gearP.Visible = false
+gearP.ZIndex = 15
 Instance.new("UICorner", gearP).CornerRadius = UDim.new(0,8)
-local gst = Instance.new("UIStroke", gearP); gst.Color = C.W; gst.Thickness = 1
+local gst = Instance.new("UIStroke", gearP)
+gst.Color = C.W; gst.Thickness = 1
 drag(gearP)
 
 local gTitle = Instance.new("TextLabel", gearP)
-gTitle.Size = UDim2.new(1,0,0,18); gTitle.Position = UDim2.new(0,6,0,2)
-gTitle.BackgroundTransparency = 1; gTitle.Text = "Настройки"
-gTitle.Font = Enum.Font.SourceSansBold; gTitle.TextSize = 12; gTitle.TextColor3 = C.W
+gTitle.Size = UDim2.new(1,0,0,18)
+gTitle.Position = UDim2.new(0,6,0,2)
+gTitle.BackgroundTransparency = 1
+gTitle.Text = "Настройки"
+gTitle.Font = Enum.Font.SourceSansBold
+gTitle.TextSize = 12
+gTitle.TextColor3 = C.W
 
 local bFpsP = mkBtn(gearP, "ФПС/Пинг: ВЫКЛ", 4, 22, 132, 22)
 local bAntiK = mkBtn(gearP, "Антикик: ВЫКЛ", 4, 48, 132, 22)
@@ -1425,16 +1678,25 @@ local bAntiK = mkBtn(gearP, "Антикик: ВЫКЛ", 4, 48, 132, 22)
 gearBtn.MouseButton1Click:Connect(function() gearP.Visible = not gearP.Visible end)
 
 infoB = Instance.new("Frame", mGui)
-infoB.Size = UDim2.new(0,135,0,24); infoB.Position = UDim2.new(1,-145,0,10)
-infoB.BackgroundColor3 = C.PANEL; infoB.BackgroundTransparency = 0.15
-infoB.BorderSizePixel = 0; infoB.Active = true; infoB.Visible = false; infoB.ZIndex = 15
+infoB.Size = UDim2.new(0,135,0,24)
+infoB.Position = UDim2.new(1,-145,0,10)
+infoB.BackgroundColor3 = C.PANEL
+infoB.BackgroundTransparency = 0.15
+infoB.BorderSizePixel = 0
+infoB.Active = true
+infoB.Visible = false
+infoB.ZIndex = 15
 Instance.new("UICorner", infoB).CornerRadius = UDim.new(0,7)
 drag(infoB)
 
 local infoL = Instance.new("TextLabel", infoB)
-infoL.Size = UDim2.new(1,-6,1,-2); infoL.Position = UDim2.new(0,3,0,1)
-infoL.BackgroundTransparency = 1; infoL.Text = "FPS: -- | Ping: -- ms"
-infoL.Font = Enum.Font.SourceSansBold; infoL.TextSize = 12; infoL.TextColor3 = C.W
+infoL.Size = UDim2.new(1,-6,1,-2)
+infoL.Position = UDim2.new(0,3,0,1)
+infoL.BackgroundTransparency = 1
+infoL.Text = "FPS: -- | Ping: -- ms"
+infoL.Font = Enum.Font.SourceSansBold
+infoL.TextSize = 12
+infoL.TextColor3 = C.W
 
 local fpsEnabled = false
 task.spawn(function()
@@ -1450,7 +1712,8 @@ end)
 bFpsP.MouseButton1Click:Connect(function()
     fpsEnabled = not fpsEnabled
     bFpsP.Text = "ФПС/Пинг: "..(fpsEnabled and "ВКЛ" or "ВЫКЛ")
-    btnOn(bFpsP, fpsEnabled); infoB.Visible = fpsEnabled
+    btnOn(bFpsP, fpsEnabled)
+    infoB.Visible = fpsEnabled
 end)
 
 local antiOn = false
@@ -1462,8 +1725,13 @@ bAntiK.MouseButton1Click:Connect(function()
 end)
 
 LP.CharacterAdded:Connect(function(char)
-    char:WaitForChild("HumanoidRootPart", 5); task.wait(0.2)
-    if st.noclip then for _, p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide = false end end end
+    char:WaitForChild("HumanoidRootPart", 5)
+    task.wait(0.2)
+    if st.noclip then
+        for _, p in ipairs(char:GetDescendants()) do
+            if p:IsA("BasePart") then p.CanCollide = false end
+        end
+    end
     if st.fire then st.fireEmit = nil; task.wait(0.1); setFire(true) end
     if st.fly then st.flyVel, st.flyForce, st.flyGyro = nil, nil, nil; setFly(true) end
     if st.hammer then giveHammer() end
@@ -1479,7 +1747,12 @@ end)
 selTab("player")
 
 if keyOK then
-    blur.Enabled = false; ps:Destroy(); openM(); selTab("player")
+    blur.Enabled = false
+    if ps then ps:Destroy(); ps = nil end
+    openM()
+    selTab("player")
+else
+    showPass()
 end
 
-print("[ADMIN_SOFT1 v8] Загружен | + 5. МИР/УТИЛИТЫ")
+print("[ADMIN_SOFT1 v9] Загружен | UI в защищённом контейнере | ☯")
