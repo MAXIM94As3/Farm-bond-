@@ -1,7 +1,7 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v12.1 | KIXDEV-style UI (Compact)
+--  ADMIN_SOFT1.lua v12.2 | KIXDEV-style UI (Compact)
 --  Ключ: САНТА_123 | Иконка: ☯ | RightCtrl
---  Все функции v11 сохранены
+--  + Фикс предупреждений Cloud
 -- ============================================================
 
 local Players = game:GetService("Players")
@@ -70,6 +70,21 @@ for _, d in ipairs(Lighting:GetDescendants()) do
     end
 end
 
+-- ФИКС CLOUD (убирает жёлтые предупреждения)
+local function fixClouds(disable)
+    local terrain = WS:FindFirstChildOfClass("Terrain")
+    local function handle(c)
+        if not c:IsA("Cloud") then return end
+        if disable then
+            pcall(function() c.Enabled = false end)
+        elseif terrain and c.Parent ~= terrain then
+            pcall(function() c.Parent = terrain end)
+        end
+    end
+    for _, d in ipairs(Lighting:GetDescendants()) do handle(d) end
+    for _, d in ipairs(WS:GetDescendants()) do handle(d) end
+end
+
 -- СНЕГ
 local snow = Instance.new("ScreenGui")
 snow.Name="SnowGui"; snow.ResetOnSpawn=false
@@ -104,8 +119,8 @@ local tabs, activeTab = {}, nil
 local contentScroll, tabScroll, gearPanel, gearList
 local allCards = {}
 local searchBox, contentHeader
-local clickLabel, fovLabel
 local applySearch
+local fpsEnabled = false
 
 local function drag(fr, h)
     local t=h or fr
@@ -134,8 +149,7 @@ end
 local function mkCorner(p, r) Instance.new("UICorner", p).CornerRadius = UDim.new(0, r or 8) end
 local function mkStroke(p, col, th, tr)
     local s=Instance.new("UIStroke", p)
-    s.Color=col or C.STROKE; s.Thickness=th or 1
-    s.Transparency=tr or 0
+    s.Color=col or C.STROKE; s.Thickness=th or 1; s.Transparency=tr or 0
     return s
 end
 
@@ -299,7 +313,6 @@ sIcon.Size=UDim2.new(0,18,1,0); sIcon.Position=UDim2.new(0,2,0,0)
 sIcon.BackgroundTransparency=1; sIcon.Text="🔍"
 sIcon.TextSize=9; sIcon.TextColor3=C.SUB
 
--- СКРОЛЛ ВКЛАДОК
 tabScroll=Instance.new("ScrollingFrame",side)
 tabScroll.Size=UDim2.new(1,0,1,-70); tabScroll.Position=UDim2.new(0,0,0,34)
 tabScroll.BackgroundTransparency=1; tabScroll.BorderSizePixel=0
@@ -319,7 +332,6 @@ themeBtn.TextSize=10; themeBtn.TextColor3=C.TXT; themeBtn.TextXAlignment=Enum.Te
 themeBtn.AutoButtonColor=false; themeBtn.ZIndex=5
 mkCorner(themeBtn,7); mkStroke(themeBtn, C.STROKE, 1)
 
--- ПРАВАЯ ЧАСТЬ
 contentHeader=Instance.new("TextLabel",mFrame)
 contentHeader.Size=UDim2.new(1-SW-12,0,0,22)
 contentHeader.Position=UDim2.new(0,SW+8,0,36)
@@ -462,11 +474,7 @@ local function addInput(tabObj, titleTxt, defVal, cb)
         local v=tonumber(box.Text)
         if v then
             local res = cb(v)
-            if res ~= nil then
-                tl.Text = titleTxt..": "..tostring(res)
-            else
-                tl.Text = titleTxt..": "..tostring(v)
-            end
+            tl.Text = titleTxt..": "..tostring(res ~= nil and res or v)
             box.Text=""
         end
     end)
@@ -632,11 +640,13 @@ local function setFpsBoost(s)
                 table.insert(st.savedP,{o=d,e=d.Enabled}); pcall(function() d.Enabled=false end)
             end
         end
+        fixClouds(true)
     else
         for _,i in ipairs(st.savedP) do
             if i.o and i.o.Parent then pcall(function() i.o.Enabled=i.e end) end
         end
         st.savedP={}
+        fixClouds(false)
     end
 end
 
@@ -867,7 +877,6 @@ local function isDedEntity(model)
     return false
 end
 
--- АИМ / ТРИГГЕР
 local function aimName(f)
     if f=="players" then return "ИГРОКИ"
     elseif f=="entities" then return "СУЩНОСТИ"
@@ -1244,6 +1253,7 @@ local function updateEnv()
             Lighting.OutdoorAmbient=origLight.OutdoorAmbient; Lighting.ClockTime=origLight.ClockTime
         end
     end)
+    fixClouds(off)
 end
 
 local fcTouchLast=nil
@@ -1511,12 +1521,12 @@ addToggle(pWorld,"Фуллбрайт","Отключает туман/эффек�
 addToggle(pWorld,"Убрать туман/погоду","Отключает эффекты и туман",st.noWeather,function(v) st.noWeather=v; updateEnv() end)
 addToggle(pWorld,"Свободная камера","Джойстик/WASD, ПКМ/свайп — вращение",st.freecam,function(v) setFreecam(v) end)
 addToggle(pWorld,"Вид от 3-го лица","Снимает лимит отдаления (1000)",st.unlockCam,function(v) setUnlockCam(v) end)
-fovLabel=addInput(pWorld,"Поле зрения (FOV)",70,function(v)
+addInput(pWorld,"Поле зрения (FOV)",70,function(v)
     setFov(v)
     return st.fov
 end)
 addToggle(pWorld,"Авто-кликер","Клик в центр экрана с задержкой",st.autoClick,function(v) st.autoClick=v end)
-clickLabel=addInput(pWorld,"Клик (мс)",100,function(v)
+addInput(pWorld,"Клик (мс)",100,function(v)
     st.clickDelay=math.clamp(math.floor(v),40,300)
     return st.clickDelay
 end)
@@ -1597,6 +1607,7 @@ local function mkGearToggle(titleTxt, descTxt, init, cb)
     local setT=mkToggle(card,init,cb)
     return setT
 end
+
 local function mkGearBtn(titleTxt, descTxt, btnTxt, cb)
     local card=Instance.new("Frame",gearList)
     card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
@@ -1621,4 +1632,162 @@ local function mkGearBtn(titleTxt, descTxt, btnTxt, cb)
     b.AutoButtonColor=false; b.ZIndex=5; mkCorner(b,6)
     b.MouseButton1Click:Connect(function()
         b.BackgroundColor3=C.CARD2
-        task.delay(0.15,function() if b and b
+        task.delay(0.15,function()
+            if b and b.Parent then b.BackgroundColor3=C.ACCENT end
+        end)
+        cb()
+    end)
+    return b
+end
+
+local function setMenuTrans(v)
+    st.menuTrans=math.clamp(v,0,0.8)
+    mFrame.BackgroundTransparency=st.menuTrans
+    side.BackgroundTransparency=st.menuTrans
+end
+local function setMenuScale(s)
+    st.menuScale=math.clamp(s,0.8,1.2)
+    if uiscale then uiscale.Scale=st.menuScale end
+end
+local function saveCfg()
+    local cfg={speed=st.speed,jump=st.jump,flySpd=st.flySpd,fov=st.fov,
+        clickDelay=st.clickDelay,aimFilter=st.aimFilter,
+        menuTrans=st.menuTrans,menuScale=st.menuScale}
+    pcall(function()
+        if writefile then writefile("ADMIN_SOFT1_cfg.json",Http:JSONEncode(cfg)) end
+    end)
+    _G.__adminSoftCfg=cfg
+end
+local function loadCfg()
+    local cfg=nil
+    pcall(function()
+        if isfile and isfile("ADMIN_SOFT1_cfg.json") then
+            cfg=Http:JSONDecode(readfile("ADMIN_SOFT1_cfg.json"))
+        end
+    end)
+    if not cfg then cfg=_G.__adminSoftCfg end
+    if cfg and type(cfg)=="table" then
+        if cfg.speed then st.speed=cfg.speed end
+        if cfg.jump then st.jump=cfg.jump end
+        if cfg.flySpd then st.flySpd=cfg.flySpd end
+        if cfg.fov then setFov(cfg.fov) end
+        if cfg.clickDelay then st.clickDelay=cfg.clickDelay end
+        if cfg.aimFilter then st.aimFilter=cfg.aimFilter end
+        if cfg.menuTrans then setMenuTrans(cfg.menuTrans) end
+        if cfg.menuScale then setMenuScale(cfg.menuScale) end
+    end
+end
+
+-- ФПС/Пинг
+mkGearToggle("ФПС/Пинг","Отдельное окно с FPS и пингом",false,function(v)
+    fpsEnabled=v
+    if v then
+        if not infoB then
+            infoB=Instance.new("Frame",mGui)
+            infoB.Size=UDim2.new(0,135,0,24); infoB.Position=UDim2.new(1,-145,0,10)
+            infoB.BackgroundColor3=C.CARD; infoB.BackgroundTransparency=0.1
+            infoB.BorderSizePixel=0; infoB.Active=true; infoB.ZIndex=15
+            mkCorner(infoB,7); mkStroke(infoB,C.STROKE,1)
+            drag(infoB)
+            local infoL=Instance.new("TextLabel",infoB)
+            infoL.Size=UDim2.new(1,-6,1,-2); infoL.Position=UDim2.new(0,3,0,1)
+            infoL.BackgroundTransparency=1; infoL.Text="FPS: -- | Ping: -- ms"
+            infoL.Font=Enum.Font.GothamBold; infoL.TextSize=11; infoL.TextColor3=C.TXT
+            infoB._label=infoL
+        end
+        infoB.Visible=true
+    else
+        if infoB then infoB.Visible=false end
+    end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if fpsEnabled and infoB and infoB._label then
+            local ok, ping = pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+            infoB._label.Text = "FPS: "..math.floor(1/RS.RenderStepped:Wait())..
+                " | Ping: "..(ok and math.floor(ping) or 0).." ms"
+        end
+    end
+end)
+
+mkGearToggle("Антикик","Подмена LP.Kick",false,function(v)
+    if v then pcall(function() LP.Kick=function() end end) end
+end)
+mkGearBtn("Прозрачность","0% / 20% / 40% / 60% / 80%","Next",function()
+    local vals={0,0.2,0.4,0.6,0.8}
+    local nxt=0
+    for _,x in ipairs(vals) do if x>st.menuTrans+0.01 then nxt=x; break end end
+    if st.menuTrans>=0.79 then nxt=0 end
+    setMenuTrans(nxt)
+end)
+mkGearBtn("Размер меню","80% / 100% / 120%","Next",function()
+    local vals={0.8,1.0,1.2}
+    local nxt=0.8
+    for _,x in ipairs(vals) do if x>st.menuScale+0.01 then nxt=x; break end end
+    if st.menuScale>=1.19 then nxt=0.8 end
+    setMenuScale(nxt)
+end)
+mkGearBtn("Сохранить настройки","Speed, Jump, Fly, FOV, Click, Filter, UI","Save",saveCfg)
+mkGearBtn("Загрузить настройки","Применить сохранённые значения","Load",loadCfg)
+
+themeBtn.MouseButton1Click:Connect(function()
+    gearPanel.Visible=true
+    contentScroll.Visible=false
+    contentHeader.Text="⚙ Настройки"
+end)
+
+-- РЕСПАВН
+LP.CharacterAdded:Connect(function(char)
+    char:WaitForChild("HumanoidRootPart",5); task.wait(0.2)
+    if st.noclip then for _,p in ipairs(char:GetDescendants()) do if p:IsA("BasePart") then p.CanCollide=false end end end
+    if st.fire then st.fireEmit=nil; task.wait(0.1); setFire(true) end
+    if st.fly then st.flyVel,st.flyForce,st.flyGyro=nil,nil,nil; setFly(true) end
+    if st.hammer then giveHammer() end
+end)
+
+UIS.InputBegan:Connect(function(i,gp)
+    if gp or not keyOK then return end
+    if i.KeyCode==Enum.KeyCode.RightControl then
+        if isOpen then closeM() else openM() end
+    end
+end)
+
+-- ГЛАВНЫЙ ЦИКЛ
+RS.Heartbeat:Connect(function()
+    local c=LP.Character
+    local h=c and c:FindFirstChildOfClass("Humanoid")
+    if h then
+        if st.god then h.Health=h.MaxHealth; h.BreakJointsOnDeath=false end
+        if h.WalkSpeed~=st.speed and not st.fly then h.WalkSpeed=st.speed end
+        if st.fly and h.WalkSpeed~=0 then h.WalkSpeed=0 end
+        if h.UseJumpPower and h.JumpPower~=st.jump then h.JumpPower=st.jump end
+    end
+    local cam=WS.CurrentCamera
+    if cam and cam.FieldOfView~=st.fov then cam.FieldOfView=st.fov end
+end)
+
+-- СТАРТ
+fixClouds(false)
+activeTab=pPlayer
+for _,x in ipairs(tabs) do
+    local on=(x==pPlayer)
+    x.panel.Visible=on
+    x.btn.BackgroundColor3=on and C.CARD or C.SIDE
+    x.lb.TextColor3=on and C.TXT or C.SUB
+    x.ul.BackgroundTransparency=on and 0 or 1
+end
+contentHeader.Text=pPlayer.emoji.." "..pPlayer.label
+
+loadCfg()
+
+if keyOK then
+    blur.Enabled=false
+    if ps then ps:Destroy(); ps=nil end
+    openM()
+else
+    showPass()
+end
+
+print("[ADMIN_SOFT1 v12.2] Загружен | KIXDEV UI | Cloud fix")
