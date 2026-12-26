@@ -1,6 +1,7 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v14 | KIXDEV UI + Золотые вкладки
+--  ADMIN_SOFT1.lua v15 | KIXDEV UI + Золотые вкладки
 --  Ключ: САНТА_123 | Иконка: ☯ | RightCtrl
+--  Фикс: attempt to get length of a nil value (строка 479)
 -- ============================================================
 
 local Players=game:GetService("Players")
@@ -299,7 +300,6 @@ tabScroll.BackgroundTransparency=1; tabScroll.BorderSizePixel=0
 tabScroll.ScrollBarThickness=2; tabScroll.ScrollBarImageColor3=C.GOLD
 tabScroll.CanvasSize=UDim2.new(0,0,0,0); tabScroll.ZIndex=1
 
--- ЗОЛОТИСТАЯ ПЛАШКА АКТИВНОЙ ВКЛАДКИ
 activePill=Instance.new("Frame",tabScroll)
 activePill.Size=UDim2.new(1,-8,0,32); activePill.Position=UDim2.new(0,4,0,4)
 activePill.BackgroundColor3=C.GOLD
@@ -320,7 +320,6 @@ themeBtn.TextSize=10; themeBtn.TextColor3=C.TXT; themeBtn.TextXAlignment=Enum.Te
 themeBtn.AutoButtonColor=false; themeBtn.ZIndex=2
 mkCorner(themeBtn,7); mkStroke(themeBtn,C.STROKE,1)
 
--- ПРАВАЯ ЧАСТЬ (ИСПРАВЛЕНЫ РАЗМЕРЫ UDim2)
 contentHeader=Instance.new("TextLabel",mFrame)
 contentHeader.Size=UDim2.new(1,-(SW+16),0,22)
 contentHeader.Position=UDim2.new(0,SW+8,0,36)
@@ -1334,15 +1333,27 @@ addAction("world","Смена сервера (Server Hop)","Ищет друго�
 addToggle("world","Анти-АФК","Эмуляция клика каждые 60 сек",st.antiAfk,function(v) st.antiAfk=v end)
 addAction("world","Копировать JobId / Ссылку","JobId + ссылка на игру в буфер","Copy",copyJob)
 
+-- ============================================================
+--  БЕЗОПАСНЫЙ ПОИСК (фикс nil)
+-- ============================================================
 applySearch=function()
-    local q=string.lower(searchBox.Text or "")
-    local activeId=activeTab and activeTab.id or "player"
+    local q=""
+    if searchBox and searchBox.Parent then
+        q=string.lower(searchBox.Text or "")
+    end
+    local activeId=(activeTab and activeTab.id) or "player"
     for _,c in ipairs(allCards) do
-        local match=(q=="") or (string.find(string.lower(c.title),q,1,true)~=nil)
-        if c.card then c.card.Visible=match and (c.tab==activeId) end
+        if c and c.card then
+            local title=c.title or ""
+            local match=(q=="") or (string.find(string.lower(title),q,1,true)~=nil)
+            c.card.Visible=match and (c.tab==activeId)
+        end
     end
 end
-searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
+
+if searchBox then
+    searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
+end
 
 -- ============================================================
 --  ШЕСТЕРЁНКА (НАСТРОЙКИ)
@@ -1548,4 +1559,4 @@ else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v14] Загружен | Золотые вкладки | Правая панель исправлена")
+print("[ADMIN_SOFT1 v15] Загружен | Фикс nil | Золотые вкладки | Правая панель работает")
