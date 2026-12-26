@@ -1,7 +1,7 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v12.2 | KIXDEV-style UI (Compact)
+--  ADMIN_SOFT1.lua v13 | KIXDEV-style UI + Smooth Tabs
 --  Ключ: САНТА_123 | Иконка: ☯ | RightCtrl
---  + Фикс предупреждений Cloud
+--  Фикс ZIndex/AutomaticSize + плавные анимации вкладок
 -- ============================================================
 
 local Players = game:GetService("Players")
@@ -13,6 +13,7 @@ local WS = game:GetService("Workspace")
 local Rep = game:GetService("ReplicatedStorage")
 local TS = game:GetService("TeleportService")
 local Http = game:GetService("HttpService")
+local TweenService = game:GetService("TweenService")
 
 local LP = Players.LocalPlayer
 local PG = LP:WaitForChild("PlayerGui")
@@ -48,6 +49,7 @@ local C = {
     TXT     = Color3.fromRGB(240,244,255),
     SUB     = Color3.fromRGB(145,155,175),
     ACCENT  = Color3.fromRGB(70,130,240),
+    ACCENT2 = Color3.fromRGB(90,150,255),
     OFF     = Color3.fromRGB(65,72,90),
     RED     = Color3.fromRGB(220,60,70),
 }
@@ -70,7 +72,7 @@ for _, d in ipairs(Lighting:GetDescendants()) do
     end
 end
 
--- ФИКС CLOUD (убирает жёлтые предупреждения)
+-- Фикс предупреждений Cloud
 local function fixClouds(disable)
     local terrain = WS:FindFirstChildOfClass("Terrain")
     local function handle(c)
@@ -88,6 +90,7 @@ end
 -- СНЕГ
 local snow = Instance.new("ScreenGui")
 snow.Name="SnowGui"; snow.ResetOnSpawn=false
+snow.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 snow.IgnoreGuiInset=true; snow.DisplayOrder=0; snow.Parent=uiParent
 local flakes={}
 for i=1,70 do
@@ -116,7 +119,7 @@ local isOpen, ps, tb, il = false, nil, nil, nil
 local openM, closeM
 local uiscale
 local tabs, activeTab = {}, nil
-local contentScroll, tabScroll, gearPanel, gearList
+local contentScroll, tabScroll, gearPanel, gearList, activePill
 local allCards = {}
 local searchBox, contentHeader
 local applySearch
@@ -152,6 +155,12 @@ local function mkStroke(p, col, th, tr)
     s.Color=col or C.STROKE; s.Thickness=th or 1; s.Transparency=tr or 0
     return s
 end
+local function tween(obj, time, props, style, dir)
+    local ti = TweenInfo.new(time, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out)
+    local t = TweenService:Create(obj, ti, props)
+    t:Play()
+    return t
+end
 
 -- КЛЮЧ
 local function showPass()
@@ -160,6 +169,7 @@ local function showPass()
     blur.Enabled=true
     ps=Instance.new("ScreenGui")
     ps.Name="PasswordScreen"; ps.ResetOnSpawn=false
+    ps.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     ps.DisplayOrder=999; ps.IgnoreGuiInset=true; ps.Parent=uiParent
 
     local pf=Instance.new("Frame",ps)
@@ -203,52 +213,54 @@ end
 -- ГЛАВНОЕ ОКНО
 mGui=Instance.new("ScreenGui")
 mGui.Name="SoftMenu"; mGui.ResetOnSpawn=false
+mGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
 mGui.DisplayOrder=50; mGui.Enabled=false; mGui.Parent=uiParent
 
 mFrame=Instance.new("Frame",mGui)
 mFrame.Size=UDim2.new(0,336,0,272)
 mFrame.Position=UDim2.new(0,12,0,45)
 mFrame.BackgroundColor3=C.BG; mFrame.BorderSizePixel=0; mFrame.Active=true
+mFrame.ZIndex=1
 mkCorner(mFrame,12); mkStroke(mFrame, C.STROKE, 1.2)
 uiscale=Instance.new("UIScale",mFrame); uiscale.Scale=1
 
 local top=Instance.new("Frame",mFrame)
 top.Size=UDim2.new(1,0,0,32); top.BackgroundColor3=C.BG
-top.BorderSizePixel=0; top.ZIndex=3
+top.BorderSizePixel=0; top.ZIndex=1
 local topLine=Instance.new("Frame",top)
 topLine.Size=UDim2.new(1,-16,0,1); topLine.Position=UDim2.new(0,8,1,-1)
-topLine.BackgroundColor3=C.STROKE; topLine.BorderSizePixel=0
+topLine.BackgroundColor3=C.STROKE; topLine.BorderSizePixel=0; topLine.ZIndex=2
 
 local tIcon=Instance.new("TextLabel",top)
 tIcon.Size=UDim2.new(0,24,1,0); tIcon.Position=UDim2.new(0,8,0,0)
 tIcon.BackgroundTransparency=1; tIcon.Text="👑"
-tIcon.Font=Enum.Font.GothamBold; tIcon.TextSize=14; tIcon.TextColor3=C.ACCENT
+tIcon.Font=Enum.Font.GothamBold; tIcon.TextSize=14; tIcon.TextColor3=C.ACCENT; tIcon.ZIndex=2
 
 local title=Instance.new("TextLabel",top)
 title.Size=UDim2.new(0,120,1,0); title.Position=UDim2.new(0,32,0,0)
 title.BackgroundTransparency=1; title.Text="SOFT MENU"
 title.Font=Enum.Font.GothamBold; title.TextSize=12; title.TextColor3=C.TXT
-title.TextXAlignment=Enum.TextXAlignment.Left
+title.TextXAlignment=Enum.TextXAlignment.Left; title.ZIndex=2
 
 local eyeBtn=Instance.new("TextButton",top)
 eyeBtn.Size=UDim2.new(0,22,0,22); eyeBtn.Position=UDim2.new(1,-96,0,5)
 eyeBtn.BackgroundTransparency=1; eyeBtn.Text="👁"; eyeBtn.TextColor3=C.SUB
-eyeBtn.Font=Enum.Font.GothamBold; eyeBtn.TextSize=13; eyeBtn.AutoButtonColor=false
+eyeBtn.Font=Enum.Font.GothamBold; eyeBtn.TextSize=13; eyeBtn.AutoButtonColor=false; eyeBtn.ZIndex=2
 
 local minBtn=Instance.new("TextButton",top)
 minBtn.Size=UDim2.new(0,22,0,22); minBtn.Position=UDim2.new(1,-70,0,5)
 minBtn.BackgroundTransparency=1; minBtn.Text="—"; minBtn.TextColor3=C.SUB
-minBtn.Font=Enum.Font.GothamBold; minBtn.TextSize=13; minBtn.AutoButtonColor=false
+minBtn.Font=Enum.Font.GothamBold; minBtn.TextSize=13; minBtn.AutoButtonColor=false; minBtn.ZIndex=2
 
 local maxBtn=Instance.new("TextButton",top)
 maxBtn.Size=UDim2.new(0,22,0,22); maxBtn.Position=UDim2.new(1,-44,0,5)
 maxBtn.BackgroundTransparency=1; maxBtn.Text="⛶"; maxBtn.TextColor3=C.SUB
-maxBtn.Font=Enum.Font.GothamBold; maxBtn.TextSize=12; maxBtn.AutoButtonColor=false
+maxBtn.Font=Enum.Font.GothamBold; maxBtn.TextSize=12; maxBtn.AutoButtonColor=false; maxBtn.ZIndex=2
 
 local clBtn=Instance.new("TextButton",top)
 clBtn.Size=UDim2.new(0,22,0,22); clBtn.Position=UDim2.new(1,-18,0,5)
 clBtn.BackgroundTransparency=1; clBtn.Text="✕"; clBtn.TextColor3=C.SUB
-clBtn.Font=Enum.Font.GothamBold; clBtn.TextSize=13; clBtn.AutoButtonColor=false
+clBtn.Font=Enum.Font.GothamBold; clBtn.TextSize=13; clBtn.AutoButtonColor=false; clBtn.ZIndex=2
 
 drag(mFrame, top)
 
@@ -257,7 +269,7 @@ fBtn=Instance.new("TextButton",mGui)
 fBtn.Size=UDim2.new(0,38,0,38); fBtn.Position=UDim2.new(0,10,0.5,-19)
 fBtn.BackgroundColor3=C.CARD; fBtn.BorderSizePixel=0; fBtn.Text="☯"
 fBtn.Font=Enum.Font.GothamBold; fBtn.TextSize=20; fBtn.TextColor3=C.TXT
-fBtn.Visible=false; fBtn.Active=true
+fBtn.Visible=false; fBtn.Active=true; fBtn.ZIndex=2
 mkCorner(fBtn,9); mkStroke(fBtn, C.STROKE, 1.2)
 drag(fBtn)
 
@@ -290,112 +302,120 @@ end)
 local SW=102
 local side=Instance.new("Frame",mFrame)
 side.Size=UDim2.new(0,SW,1,-32); side.Position=UDim2.new(0,0,0,32)
-side.BackgroundColor3=C.SIDE; side.BorderSizePixel=0; side.ZIndex=2
+side.BackgroundColor3=C.SIDE; side.BorderSizePixel=0; side.ZIndex=1
 
 local sideLine=Instance.new("Frame",side)
 sideLine.Size=UDim2.new(0,1,1,0); sideLine.Position=UDim2.new(1,-1,0,0)
-sideLine.BackgroundColor3=C.STROKE; sideLine.BorderSizePixel=0
+sideLine.BackgroundColor3=C.STROKE; sideLine.BorderSizePixel=0; sideLine.ZIndex=2
 
 local searchFrame=Instance.new("Frame",side)
 searchFrame.Size=UDim2.new(1,-12,0,24); searchFrame.Position=UDim2.new(0,6,0,6)
-searchFrame.BackgroundColor3=C.CARD; searchFrame.BorderSizePixel=0; searchFrame.ZIndex=3
+searchFrame.BackgroundColor3=C.CARD; searchFrame.BorderSizePixel=0; searchFrame.ZIndex=1
 mkCorner(searchFrame,6); mkStroke(searchFrame, C.STROKE, 1)
 
+local sIcon=Instance.new("TextLabel",searchFrame)
+sIcon.Size=UDim2.new(0,18,1,0); sIcon.Position=UDim2.new(0,4,0,0)
+sIcon.BackgroundTransparency=1; sIcon.Text="🔍"
+sIcon.TextSize=9; sIcon.TextColor3=C.SUB; sIcon.ZIndex=2
+
 searchBox=Instance.new("TextBox",searchFrame)
-searchBox.Size=UDim2.new(1,-22,1,0); searchBox.Position=UDim2.new(0,20,0,0)
+searchBox.Size=UDim2.new(1,-24,1,0); searchBox.Position=UDim2.new(0,22,0,0)
 searchBox.BackgroundTransparency=1; searchBox.PlaceholderText="Search..."
+searchBox.PlaceholderColor3=C.SUB
 searchBox.Text=""; searchBox.ClearTextOnFocus=false
 searchBox.Font=Enum.Font.Gotham; searchBox.TextSize=10; searchBox.TextColor3=C.TXT
-searchBox.TextXAlignment=Enum.TextXAlignment.Left
-
-local sIcon=Instance.new("TextLabel",searchFrame)
-sIcon.Size=UDim2.new(0,18,1,0); sIcon.Position=UDim2.new(0,2,0,0)
-sIcon.BackgroundTransparency=1; sIcon.Text="🔍"
-sIcon.TextSize=9; sIcon.TextColor3=C.SUB
+searchBox.TextXAlignment=Enum.TextXAlignment.Left; searchBox.ZIndex=2
 
 tabScroll=Instance.new("ScrollingFrame",side)
 tabScroll.Size=UDim2.new(1,0,1,-70); tabScroll.Position=UDim2.new(0,0,0,34)
 tabScroll.BackgroundTransparency=1; tabScroll.BorderSizePixel=0
 tabScroll.ScrollBarThickness=2; tabScroll.ScrollBarImageColor3=C.ACCENT
 tabScroll.CanvasSize=UDim2.new(0,0,0,0)
-tabScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
-tabScroll.ZIndex=3
+tabScroll.ZIndex=1
 
-local tabLay=Instance.new("UIListLayout",tabScroll)
-tabLay.Padding=UDim.new(0,2); tabLay.SortOrder=Enum.SortOrder.LayoutOrder
+-- ПЛАВНАЯ ПОДЛОЖКА ПОД АКТИВНУЮ ВКЛАДКУ
+activePill=Instance.new("Frame",tabScroll)
+activePill.Size=UDim2.new(1,-8,0,32)
+activePill.Position=UDim2.new(0,4,0,4)
+activePill.BackgroundColor3=C.CARD
+activePill.BorderSizePixel=0; activePill.ZIndex=1
+mkCorner(activePill,7)
 
 local themeBtn=Instance.new("TextButton",side)
 themeBtn.Size=UDim2.new(1,-8,0,26); themeBtn.Position=UDim2.new(0,4,1,-30)
 themeBtn.BackgroundColor3=C.CARD; themeBtn.BorderSizePixel=0
 themeBtn.Text="  ⚙  Настройки"; themeBtn.Font=Enum.Font.Gotham
 themeBtn.TextSize=10; themeBtn.TextColor3=C.TXT; themeBtn.TextXAlignment=Enum.TextXAlignment.Left
-themeBtn.AutoButtonColor=false; themeBtn.ZIndex=5
+themeBtn.AutoButtonColor=false; themeBtn.ZIndex=2
 mkCorner(themeBtn,7); mkStroke(themeBtn, C.STROKE, 1)
 
+-- ПРАВАЯ ЧАСТЬ
 contentHeader=Instance.new("TextLabel",mFrame)
-contentHeader.Size=UDim2.new(1-SW-12,0,0,22)
+contentHeader.Size=UDim2.new(1-SW-16,0,0,22)
 contentHeader.Position=UDim2.new(0,SW+8,0,36)
 contentHeader.BackgroundTransparency=1
 contentHeader.Text="👤 1. ИГРОК"
 contentHeader.Font=Enum.Font.GothamBold; contentHeader.TextSize=11
 contentHeader.TextColor3=C.TXT; contentHeader.TextXAlignment=Enum.TextXAlignment.Left
-contentHeader.ZIndex=4
+contentHeader.ZIndex=2
 
 contentScroll=Instance.new("ScrollingFrame",mFrame)
-contentScroll.Size=UDim2.new(1-SW-12,1,-70)
+contentScroll.Size=UDim2.new(1-SW-16,1,-68)
 contentScroll.Position=UDim2.new(0,SW+8,0,60)
 contentScroll.BackgroundTransparency=1; contentScroll.BorderSizePixel=0
 contentScroll.ScrollBarThickness=2; contentScroll.ScrollBarImageColor3=C.ACCENT
 contentScroll.CanvasSize=UDim2.new(0,0,0,0)
 contentScroll.AutomaticCanvasSize=Enum.AutomaticSize.Y
-contentScroll.ZIndex=3
+contentScroll.ZIndex=2
 
 local listLay=Instance.new("UIListLayout",contentScroll)
 listLay.Padding=UDim.new(0,5); listLay.SortOrder=Enum.SortOrder.LayoutOrder
 
--- ТУМБЛЕР
+-- ТУМБЛЕР (ПЛАВНЫЙ)
 local function mkToggle(parent, init, cb)
     local tr=Instance.new("Frame",parent)
     tr.Size=UDim2.new(0,28,0,14); tr.AnchorPoint=Vector2.new(1,0.5)
     tr.Position=UDim2.new(1,-8,0.5,0)
-    tr.BackgroundColor3=init and C.ACCENT or C.OFF; tr.BorderSizePixel=0; tr.ZIndex=5
+    tr.BackgroundColor3=init and C.ACCENT or C.OFF; tr.BorderSizePixel=0; tr.ZIndex=2
     mkCorner(tr,7)
 
     local knob=Instance.new("Frame",tr)
     knob.Size=UDim2.new(0,10,0,10); knob.AnchorPoint=Vector2.new(0,0.5)
     knob.Position=UDim2.new(0, init and 17 or 2, 0.5, 0)
-    knob.BackgroundColor3=C.TXT; knob.BorderSizePixel=0; knob.ZIndex=6
+    knob.BackgroundColor3=C.TXT; knob.BorderSizePixel=0; knob.ZIndex=3
     mkCorner(knob,5)
 
     local state=init
     local btn=Instance.new("TextButton",tr)
     btn.Size=UDim2.new(1,0,1,0); btn.BackgroundTransparency=1; btn.Text=""
-    btn.ZIndex=7
+    btn.ZIndex=4
     btn.MouseButton1Click:Connect(function()
         state=not state
-        tr.BackgroundColor3=state and C.ACCENT or C.OFF
-        knob.Position=UDim2.new(0, state and 17 or 2, 0.5, 0)
+        tween(tr, 0.14, {BackgroundColor3 = state and C.ACCENT or C.OFF})
+        tween(knob, 0.14, {Position = UDim2.new(0, state and 17 or 2, 0.5, 0)})
         cb(state)
     end)
     return function(on)
-        state=on; tr.BackgroundColor3=state and C.ACCENT or C.OFF
+        state=on
+        tr.BackgroundColor3=state and C.ACCENT or C.OFF
         knob.Position=UDim2.new(0, state and 17 or 2, 0.5, 0)
     end
 end
 
--- КАРТОЧКА С ТУМБЛЕРОМ
-local function addToggle(tabObj, titleTxt, descTxt, init, cb)
-    local card=Instance.new("Frame",tabObj.panel)
-    card.Size=UDim2.new(1,-10,0, descTxt and 40 or 32)
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0
+-- КАРТОЧКИ (кладутся напрямую в contentScroll, фильтруются по tabId)
+local function addToggle(tabId, titleTxt, descTxt, init, cb)
+    local card=Instance.new("Frame",contentScroll)
+    card.Size=UDim2.new(1,-8,0, descTxt and 40 or 32)
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
     mkCorner(card,7); mkStroke(card, C.STROKE, 1)
     card.LayoutOrder=#allCards+1
+    card.Visible=false
 
     local tl=Instance.new("TextLabel",card)
     tl.Size=UDim2.new(1,-40,0,14); tl.Position=UDim2.new(0,8,0,5)
     tl.BackgroundTransparency=1; tl.Text=titleTxt
     tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
 
     local dl=nil
     if descTxt then
@@ -403,27 +423,27 @@ local function addToggle(tabObj, titleTxt, descTxt, init, cb)
         dl.Size=UDim2.new(1,-40,0,14); dl.Position=UDim2.new(0,8,0,19)
         dl.BackgroundTransparency=1; dl.Text=descTxt
         dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-        dl.TextXAlignment=Enum.TextXAlignment.Left
+        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
     end
 
     local setT=mkToggle(card, init, cb)
-    table.insert(allCards, {card=card, title=titleTxt, desc=dl, tab=tabObj.id})
+    table.insert(allCards, {card=card, title=titleTxt, desc=dl, tab=tabId})
     return setT, card
 end
 
--- КАРТОЧКА С КНОПКОЙ
-local function addAction(tabObj, titleTxt, descTxt, btnTxt, cb)
-    local card=Instance.new("Frame",tabObj.panel)
-    card.Size=UDim2.new(1,-10,0, descTxt and 40 or 32)
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0
+local function addAction(tabId, titleTxt, descTxt, btnTxt, cb)
+    local card=Instance.new("Frame",contentScroll)
+    card.Size=UDim2.new(1,-8,0, descTxt and 40 or 32)
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
     mkCorner(card,7); mkStroke(card, C.STROKE, 1)
     card.LayoutOrder=#allCards+1
+    card.Visible=false
 
     local tl=Instance.new("TextLabel",card)
     tl.Size=UDim2.new(1,-76,0,14); tl.Position=UDim2.new(0,8,0,5)
     tl.BackgroundTransparency=1; tl.Text=titleTxt
     tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
 
     local dl=nil
     if descTxt then
@@ -431,44 +451,47 @@ local function addAction(tabObj, titleTxt, descTxt, btnTxt, cb)
         dl.Size=UDim2.new(1,-76,0,14); dl.Position=UDim2.new(0,8,0,19)
         dl.BackgroundTransparency=1; dl.Text=descTxt
         dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-        dl.TextXAlignment=Enum.TextXAlignment.Left
+        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
     end
 
     local b=Instance.new("TextButton",card)
     b.Size=UDim2.new(0,60,0,20); b.Position=UDim2.new(1,-66,0.5,-10)
     b.BackgroundColor3=C.ACCENT; b.BorderSizePixel=0; b.Text=btnTxt
     b.Font=Enum.Font.GothamBold; b.TextSize=9; b.TextColor3=C.TXT
-    b.AutoButtonColor=false; b.ZIndex=5
+    b.AutoButtonColor=false; b.ZIndex=3
     mkCorner(b,6)
     b.MouseButton1Click:Connect(function()
-        b.BackgroundColor3=C.CARD2
-        task.delay(0.15, function() if b and b.Parent then b.BackgroundColor3=C.ACCENT end end)
+        tween(b, 0.1, {BackgroundColor3=C.CARD2})
+        task.delay(0.15, function()
+            if b and b.Parent then tween(b, 0.12, {BackgroundColor3=C.ACCENT}) end
+        end)
         cb()
     end)
-    table.insert(allCards, {card=card, title=titleTxt, desc=dl, tab=tabObj.id})
+    table.insert(allCards, {card=card, title=titleTxt, desc=dl, tab=tabId})
     return card
 end
 
--- КАРТОЧКА С ВВОДОМ
-local function addInput(tabObj, titleTxt, defVal, cb)
-    local card=Instance.new("Frame",tabObj.panel)
-    card.Size=UDim2.new(1,-10,0,32)
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0
+local function addInput(tabId, titleTxt, defVal, cb)
+    local card=Instance.new("Frame",contentScroll)
+    card.Size=UDim2.new(1,-8,0,32)
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
     mkCorner(card,7); mkStroke(card, C.STROKE, 1)
     card.LayoutOrder=#allCards+1
+    card.Visible=false
 
     local tl=Instance.new("TextLabel",card)
     tl.Size=UDim2.new(1,-70,1,0); tl.Position=UDim2.new(0,8,0,0)
     tl.BackgroundTransparency=1; tl.Text=titleTxt..": "..tostring(defVal)
     tl.Font=Enum.Font.GothamBold; tl.TextSize=9; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
 
     local box=Instance.new("TextBox",card)
     box.Size=UDim2.new(0,50,0,20); box.Position=UDim2.new(1,-56,0.5,-10)
     box.BackgroundColor3=C.CARD2; box.BorderSizePixel=0; box.PlaceholderText="..."
+    box.PlaceholderColor3=C.SUB
     box.Text=""; box.ClearTextOnFocus=false
     box.Font=Enum.Font.GothamBold; box.TextSize=9; box.TextColor3=C.TXT
-    box.ZIndex=5; mkCorner(box,5); mkStroke(box, C.STROKE, 1)
+    box.ZIndex=3; mkCorner(box,5); mkStroke(box, C.STROKE, 1)
 
     box.FocusLost:Connect(function()
         local v=tonumber(box.Text)
@@ -478,60 +501,82 @@ local function addInput(tabObj, titleTxt, defVal, cb)
             box.Text=""
         end
     end)
-    table.insert(allCards, {card=card, title=titleTxt, desc=tl, tab=tabObj.id})
+    table.insert(allCards, {card=card, title=titleTxt, desc=tl, tab=tabId})
     return tl
 end
 
--- ВКЛАДКИ
+-- ВКЛАДКИ (РУЧНАЯ РАСКЛАДКА + ПЛАВНЫЙ PILL)
+local function selectTab(t)
+    if not t then return end
+    activeTab = t
+
+    -- Плавно двигаем синюю подложку
+    tween(activePill, 0.18, {
+        Position = t.btn.Position,
+        Size = UDim2.new(1,-8,0,32)
+    }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+
+    -- Плавно меняем цвета всех вкладок
+    for _, x in ipairs(tabs) do
+        local on = (x == t)
+        tween(x.btn, 0.15, {BackgroundColor3 = on and C.CARD or C.SIDE})
+        tween(x.lb, 0.15, {TextColor3 = on and C.TXT or C.SUB})
+        tween(x.ul, 0.15, {BackgroundTransparency = on and 0 or 1})
+        tween(x.ic, 0.15, {TextTransparency = on and 0 or 0.15})
+    end
+
+    -- Плавный выезд контента справа
+    contentScroll.Position = UDim2.new(0, SW+18, 0, 60)
+    tween(contentScroll, 0.18, {Position = UDim2.new(0, SW+8, 0, 60)})
+    tween(contentScroll, 0.15, {CanvasPosition = Vector2.new(0,0)})
+
+    contentHeader.Text = t.emoji.." "..t.label
+    contentHeader.TextTransparency = 0.5
+    tween(contentHeader, 0.15, {TextTransparency = 0})
+
+    gearPanel.Visible = false
+    contentScroll.Visible = true
+    contentHeader.Visible = true
+    applySearch()
+end
+
 local function addTab(id, emoji, label)
+    local idx = #tabs
     local btn=Instance.new("TextButton",tabScroll)
     btn.Size=UDim2.new(1,-8,0,32)
+    btn.Position=UDim2.new(0,4,0,idx*34+4)
     btn.BackgroundColor3=C.SIDE; btn.BorderSizePixel=0
-    btn.Text=""; btn.AutoButtonColor=false; btn.ZIndex=4
-    btn.LayoutOrder=#tabs+1
+    btn.BackgroundTransparency=1
+    btn.Text=""; btn.AutoButtonColor=false; btn.ZIndex=2
     mkCorner(btn,7)
 
     local ul=Instance.new("Frame",btn)
-    ul.Name="UL"; ul.Size=UDim2.new(0,3,0.6,0); ul.Position=UDim2.new(0,0,0.2,0)
+    ul.Name="UL"; ul.Size=UDim2.new(0,3,0.55,0); ul.Position=UDim2.new(0,0,0.22,0)
     ul.BackgroundColor3=C.ACCENT; ul.BorderSizePixel=0
-    ul.BackgroundTransparency=1; ul.ZIndex=6
+    ul.BackgroundTransparency=1; ul.ZIndex=3
     mkCorner(ul,2)
 
     local ic=Instance.new("TextLabel",btn)
     ic.Size=UDim2.new(0,24,1,0); ic.Position=UDim2.new(0,6,0,0)
     ic.BackgroundTransparency=1; ic.Text=emoji
-    ic.Font=Enum.Font.GothamBold; ic.TextSize=13; ic.TextColor3=C.TXT; ic.ZIndex=5
+    ic.Font=Enum.Font.GothamBold; ic.TextSize=13; ic.TextColor3=C.TXT; ic.ZIndex=3
 
     local lb=Instance.new("TextLabel",btn)
     lb.Size=UDim2.new(1,-32,1,0); lb.Position=UDim2.new(0,30,0,0)
     lb.BackgroundTransparency=1; lb.Text=label
     lb.Font=Enum.Font.GothamBold; lb.TextSize=9; lb.TextColor3=C.SUB
-    lb.TextXAlignment=Enum.TextXAlignment.Left; lb.ZIndex=5
+    lb.TextXAlignment=Enum.TextXAlignment.Left; lb.ZIndex=3
 
-    local panel=Instance.new("Frame",contentScroll)
-    panel.Size=UDim2.new(1,-8,0,0); panel.BackgroundTransparency=1
-    panel.Visible=false; panel.ZIndex=3
-    panel.AutomaticSize=Enum.AutomaticSize.Y
-
-    local pl=Instance.new("UIListLayout",panel)
-    pl.Padding=UDim.new(0,5); pl.SortOrder=Enum.SortOrder.LayoutOrder
-
-    local t={id=id, btn=btn, panel=panel, ic=ic, lb=lb, ul=ul, emoji=emoji, label=label}
+    local t={id=id, btn=btn, ic=ic, lb=lb, ul=ul, emoji=emoji, label=label}
     table.insert(tabs,t)
+
     btn.MouseButton1Click:Connect(function()
-        for _,x in ipairs(tabs) do
-            local on=(x==t)
-            x.panel.Visible=on
-            x.btn.BackgroundColor3=on and C.CARD or C.SIDE
-            x.lb.TextColor3=on and C.TXT or C.SUB
-            x.ul.BackgroundTransparency=on and 0 or 1
-        end
-        activeTab=t
-        contentHeader.Text=t.emoji.." "..t.label
-        contentScroll.CanvasPosition=Vector2.new(0,0)
-        if gearPanel then gearPanel.Visible=false end
-        contentScroll.Visible=true
-        if applySearch then applySearch() end
+        -- Лёгкий отклик на нажатие
+        tween(btn, 0.06, {Size = UDim2.new(1,-12,0,31)})
+        task.delay(0.06, function()
+            if btn and btn.Parent then tween(btn, 0.12, {Size = UDim2.new(1,-8,0,32)}) end
+        end)
+        selectTab(t)
     end)
     return t
 end
@@ -541,6 +586,8 @@ local pSoft=addTab("soft","🎯","2. СОФТ")
 local pSecret=addTab("secret","😈","3. СЕКРЕТ")
 local pDed=addTab("ded","🚂","4. DED RAILS")
 local pWorld=addTab("world","🌍","5. МИР / УТИЛ.")
+
+tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
 
 -- СОСТОЯНИЕ
 local st={
@@ -655,13 +702,15 @@ local flyU=Instance.new("TextButton",mGui)
 flyU.Size=UDim2.new(0,38,0,38); flyU.Position=UDim2.new(1,-86,1,-104)
 flyU.BackgroundColor3=C.CARD; flyU.BorderSizePixel=0; flyU.Text="⬆"
 flyU.Font=Enum.Font.GothamBold; flyU.TextSize=18; flyU.TextColor3=C.TXT
-flyU.Visible=false; flyU.Active=true; mkCorner(flyU,19); mkStroke(flyU, C.STROKE, 1)
+flyU.Visible=false; flyU.Active=true; flyU.ZIndex=5
+mkCorner(flyU,19); mkStroke(flyU, C.STROKE, 1)
 
 local flyD=Instance.new("TextButton",mGui)
 flyD.Size=UDim2.new(0,38,0,38); flyD.Position=UDim2.new(1,-86,1,-60)
 flyD.BackgroundColor3=C.CARD; flyD.BorderSizePixel=0; flyD.Text="⬇"
 flyD.Font=Enum.Font.GothamBold; flyD.TextSize=18; flyD.TextColor3=C.TXT
-flyD.Visible=false; flyD.Active=true; mkCorner(flyD,19); mkStroke(flyD, C.STROKE, 1)
+flyD.Visible=false; flyD.Active=true; flyD.ZIndex=5
+mkCorner(flyD,19); mkStroke(flyD, C.STROKE, 1)
 
 flyU.MouseButton1Down:Connect(function() st.upH=true end)
 flyU.MouseButton1Up:Connect(function() st.upH=false end)
@@ -841,6 +890,7 @@ local function setCross(s)
     if s then
         if chGui then chGui:Destroy() end
         chGui=Instance.new("ScreenGui"); chGui.Name="CrosshairGui"
+        chGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
         chGui.ResetOnSpawn=false; chGui.IgnoreGuiInset=true
         chGui.DisplayOrder=60; chGui.Parent=uiParent
         for _,d in ipairs({{2,10,0.5,-1,0.5,-16},{2,10,0.5,-1,0.5,6},{10,2,0.5,-16,0.5,-1},{10,2,0.5,6,0.5,-1}}) do
@@ -1395,34 +1445,34 @@ end)
 -- ============================================================
 
 -- 1. ИГРОК
-addToggle(pPlayer,"Бессмертие","Health = MaxHealth, отключение BreakJoints",st.god,function(v) st.god=v end)
-addToggle(pPlayer,"Ноуклип","Проход сквозь объекты",st.noclip,function(v) setNoclip(v) end)
-addToggle(pPlayer,"Полёт","Джойстик по камере + ⬆/⬇",st.fly,function(v) setFly(v) end)
-addToggle(pPlayer,"Невидимость","Прозрачность частей и декалей",st.invis,function(v) setInvis(v) end)
-addToggle(pPlayer,"Огонь сзади","Частицы пламени за спиной",st.fire,function(v) setFire(v) end)
-addToggle(pPlayer,"Буст ФПС","Отключает частицы, трейлы, дым",st.fps,function(v) setFpsBoost(v) end)
-addToggle(pPlayer,"Бан Хаммер","Молот: зона 15 studs, урон 1 сек",st.hammer,function(v)
+addToggle("player","Бессмертие","Health = MaxHealth, отключение BreakJoints",st.god,function(v) st.god=v end)
+addToggle("player","Ноуклип","Проход сквозь объекты",st.noclip,function(v) setNoclip(v) end)
+addToggle("player","Полёт","Джойстик по камере + ⬆/⬇",st.fly,function(v) setFly(v) end)
+addToggle("player","Невидимость","Прозрачность частей и декалей",st.invis,function(v) setInvis(v) end)
+addToggle("player","Огонь сзади","Частицы пламени за спиной",st.fire,function(v) setFire(v) end)
+addToggle("player","Буст ФПС","Отключает частицы, трейлы, дым",st.fps,function(v) setFpsBoost(v) end)
+addToggle("player","Бан Хаммер","Молот: зона 15 studs, урон 1 сек",st.hammer,function(v)
     if v then giveHammer() end
 end)
-addToggle(pPlayer,"+500 Cash/Coins/сек","Cash, Coins, Money, Diamonds, Gems…",st.moneyFarm,function(v) st.moneyFarm=v end)
-addInput(pPlayer,"Скорость",16,function(v)
+addToggle("player","+500 Cash/Coins/сек","Cash, Coins, Money, Diamonds, Gems…",st.moneyFarm,function(v) st.moneyFarm=v end)
+addInput("player","Скорость",16,function(v)
     st.speed=math.clamp(math.floor(v),12,500)
     return st.speed
 end)
-addInput(pPlayer,"Прыжок",50,function(v)
+addInput("player","Прыжок",50,function(v)
     st.jump=math.clamp(math.floor(v),50,500)
     return st.jump
 end)
-addInput(pPlayer,"Скор. полёта",65,function(v)
+addInput("player","Скор. полёта",65,function(v)
     st.flySpd=math.clamp(math.floor(v),20,200)
     return st.flySpd
 end)
 
 -- 2. СОФТ
-addToggle(pSoft,"Крестный прицел","4 белые линии в центре",st.cross,function(v) setCross(v) end)
-addToggle(pSoft,"Аим бот","500 studs, игнорирует союзников",st.aim,function(v) st.aim=v end)
-addToggle(pSoft,"Триггер бот","300 studs, авто-выстрел",st.trig,function(v) st.trig=v end)
-addAction(pSoft,"Фильтр аимбота","ВСЕ / ИГРОКИ / СУЩНОСТИ","ВСЕ",function()
+addToggle("soft","Крестный прицел","4 белые линии в центре",st.cross,function(v) setCross(v) end)
+addToggle("soft","Аим бот","500 studs, игнорирует союзников",st.aim,function(v) st.aim=v end)
+addToggle("soft","Триггер бот","300 studs, авто-выстрел",st.trig,function(v) st.trig=v end)
+addAction("soft","Фильтр аимбота","ВСЕ / ИГРОКИ / СУЩНОСТИ","ВСЕ",function()
     if st.aimFilter=="all" then st.aimFilter="players"
     elseif st.aimFilter=="players" then st.aimFilter="entities"
     else st.aimFilter="all" end
@@ -1433,16 +1483,16 @@ addAction(pSoft,"Фильтр аимбота","ВСЕ / ИГРОКИ / СУЩН�
         end
     end
 end)
-addToggle(pSoft,"ESP (белая обводка)","Подсветка других игроков",st.esp,function(v) st.esp=v; updESP() end)
-addToggle(pSoft,"Беск. патроны","9999 в ammo/clip/mag/bullet",st.ammo,function(v) st.ammo=v end)
-addToggle(pSoft,"Стрельба сквозь стены","Отключает коллизию стен локально",st.wallbang,function(v) setWallbang(v) end)
-addToggle(pSoft,"Без отдачи/разброса","Recoil/Spread = 0",st.noRecoil,function(v) st.noRecoil=v end)
-addToggle(pSoft,"Скорострельность","FireRate/Cooldown/Delay = 0.01",st.rapidFire,function(v) st.rapidFire=v end)
-addToggle(pSoft,"Хитбокс (зона)","Увеличивает зону попадания до 12x12x12",st.hitbox,function(v)
+addToggle("soft","ESP (белая обводка)","Подсветка других игроков",st.esp,function(v) st.esp=v; updESP() end)
+addToggle("soft","Беск. патроны","9999 в ammo/clip/mag/bullet",st.ammo,function(v) st.ammo=v end)
+addToggle("soft","Стрельба сквозь стены","Отключает коллизию стен локально",st.wallbang,function(v) setWallbang(v) end)
+addToggle("soft","Без отдачи/разброса","Recoil/Spread = 0",st.noRecoil,function(v) st.noRecoil=v end)
+addToggle("soft","Скорострельность","FireRate/Cooldown/Delay = 0.01",st.rapidFire,function(v) st.rapidFire=v end)
+addToggle("soft","Хитбокс (зона)","Увеличивает зону попадания до 12x12x12",st.hitbox,function(v)
     st.hitbox=v
     if v then applyHitbox() else clearHitbox() end
 end)
-addToggle(pSoft,"ФАРМ KILL (игроки-враги)","ТП к врагу и убийство",st.farmKill,function(v) st.farmKill=v end)
+addToggle("soft","ФАРМ KILL (игроки-враги)","ТП к врагу и убийство",st.farmKill,function(v) st.farmKill=v end)
 
 -- 3. СЕКРЕТ
 local function tpCursor()
@@ -1460,8 +1510,8 @@ local function tpCursor()
         end
     end
 end
-addAction(pSecret,"ТП по прицелу","Рейкаст из центра экрана","ТП",tpCursor)
-addAction(pSecret,"Телепортировать всех ко мне","Стягивает врагов к тебе","ТП",function()
+addAction("secret","ТП по прицелу","Рейкаст из центра экрана","ТП",tpCursor)
+addAction("secret","Телепортировать всех ко мне","Стягивает врагов к тебе","ТП",function()
     local c=LP.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
     for _,p in ipairs(Players:GetPlayers()) do
@@ -1470,7 +1520,7 @@ addAction(pSecret,"Телепортировать всех ко мне","Стя�
         end
     end
 end)
-addAction(pSecret,"Убить всех врагов","Health = 0 у вражеских игроков","Убить",function()
+addAction("secret","Убить всех врагов","Health = 0 у вражеских игроков","Убить",function()
     for _,p in ipairs(Players:GetPlayers()) do
         if not isAllyPlayer(p) and p.Character then
             local h=p.Character:FindFirstChildOfClass("Humanoid")
@@ -1478,7 +1528,7 @@ addAction(pSecret,"Убить всех врагов","Health = 0 у вражес
         end
     end
 end)
-addAction(pSecret,"Замедлить всех до 5","WalkSpeed = 5 у врагов","Замед.",function()
+addAction("secret","Замедлить всех до 5","WalkSpeed = 5 у врагов","Замед.",function()
     for _,p in ipairs(Players:GetPlayers()) do
         if not isAllyPlayer(p) and p.Character then
             local h=p.Character:FindFirstChildOfClass("Humanoid")
@@ -1486,15 +1536,15 @@ addAction(pSecret,"Замедлить всех до 5","WalkSpeed = 5 у вра�
         end
     end
 end)
-addAction(pSecret,"Выйти с сервера","Kick текущего игрока","Выйти",function()
+addAction("secret","Выйти с сервера","Kick текущего игрока","Выйти",function()
     pcall(function() LP:Kick("Выход") end)
 end)
 
 -- 4. DED RAILS
-addToggle(pDed,"Аим бот (сущности, 500)","Оборотень, зомби, вампир, ИИ-враги",st.dedAim,function(v) st.dedAim=v end)
-addToggle(pDed,"Триггер бот (сущности, 500)","Авто-выстрел при наведении",st.dedTrig,function(v) st.dedTrig=v end)
-addToggle(pDed,"Ноуклип (DED)","Синхронизирован с основным ноуклипом",st.noclip,function(v) setNoclip(v) end)
-addAction(pDed,"ТП к поезду","Ищет Train/Locomotive/Поезд","ТП",function()
+addToggle("ded","Аим бот (сущности, 500)","Оборотень, зомби, вампир, ИИ-враги",st.dedAim,function(v) st.dedAim=v end)
+addToggle("ded","Триггер бот (сущности, 500)","Авто-выстрел при наведении",st.dedTrig,function(v) st.dedTrig=v end)
+addToggle("ded","Ноуклип (DED)","Синхронизирован с основным ноуклипом",st.noclip,function(v) setNoclip(v) end)
+addAction("ded","ТП к поезду","Ищет Train/Locomotive/Поезд","ТП",function()
     local words={"train","locomotive","поезд","вагон","engine","rail"}
     for _,d in ipairs(WS:GetDescendants()) do
         if (d:IsA("Model") or d:IsA("BasePart")) and hasAny(d.Name,words) then
@@ -1511,37 +1561,38 @@ addAction(pDed,"ТП к поезду","Ищет Train/Locomotive/Поезд","Т
         end
     end
 end)
-addToggle(pDed,"ESP Золото","Подсветка золота (красным)",st.dedEspGold,function(v) st.dedEspGold=v; updDedESP() end)
-addToggle(pDed,"ESP Серебро","Подсветка серебра (красным)",st.dedEspSilver,function(v) st.dedEspSilver=v; updDedESP() end)
-addToggle(pDed,"ESP Облигации","Подсветка облигаций (красным)",st.dedEspBonds,function(v) st.dedEspBonds=v; updDedESP() end)
-addToggle(pDed,"ESP Сущности (ИИ-враги)","Подсветка вражеских NPC (красным)",st.dedEspEnt,function(v) st.dedEspEnt=v; updDedESP() end)
+addToggle("ded","ESP Золото","Подсветка золота (красным)",st.dedEspGold,function(v) st.dedEspGold=v; updDedESP() end)
+addToggle("ded","ESP Серебро","Подсветка серебра (красным)",st.dedEspSilver,function(v) st.dedEspSilver=v; updDedESP() end)
+addToggle("ded","ESP Облигации","Подсветка облигаций (красным)",st.dedEspBonds,function(v) st.dedEspBonds=v; updDedESP() end)
+addToggle("ded","ESP Сущности (ИИ-враги)","Подсветка вражеских NPC (красным)",st.dedEspEnt,function(v) st.dedEspEnt=v; updDedESP() end)
 
 -- 5. МИР / УТИЛИТЫ
-addToggle(pWorld,"Фуллбрайт","Отключает туман/эффекты, яркий свет",st.fullbright,function(v) st.fullbright=v; updateEnv() end)
-addToggle(pWorld,"Убрать туман/погоду","Отключает эффекты и туман",st.noWeather,function(v) st.noWeather=v; updateEnv() end)
-addToggle(pWorld,"Свободная камера","Джойстик/WASD, ПКМ/свайп — вращение",st.freecam,function(v) setFreecam(v) end)
-addToggle(pWorld,"Вид от 3-го лица","Снимает лимит отдаления (1000)",st.unlockCam,function(v) setUnlockCam(v) end)
-addInput(pWorld,"Поле зрения (FOV)",70,function(v)
+addToggle("world","Фуллбрайт","Отключает туман/эффекты, яркий свет",st.fullbright,function(v) st.fullbright=v; updateEnv() end)
+addToggle("world","Убрать туман/погоду","Отключает эффекты и туман",st.noWeather,function(v) st.noWeather=v; updateEnv() end)
+addToggle("world","Свободная камера","Джойстик/WASD, ПКМ/свайп — вращение",st.freecam,function(v) setFreecam(v) end)
+addToggle("world","Вид от 3-го лица","Снимает лимит отдаления (1000)",st.unlockCam,function(v) setUnlockCam(v) end)
+addInput("world","Поле зрения (FOV)",70,function(v)
     setFov(v)
     return st.fov
 end)
-addToggle(pWorld,"Авто-кликер","Клик в центр экрана с задержкой",st.autoClick,function(v) st.autoClick=v end)
-addInput(pWorld,"Клик (мс)",100,function(v)
+addToggle("world","Авто-кликер","Клик в центр экрана с задержкой",st.autoClick,function(v) st.autoClick=v end)
+addInput("world","Клик (мс)",100,function(v)
     st.clickDelay=math.clamp(math.floor(v),40,300)
     return st.clickDelay
 end)
-addAction(pWorld,"Перезаход (Rejoin)","Переподключение к серверу","Go",rejoin)
-addAction(pWorld,"Смена сервера (Server Hop)","Ищет другой сервер игры","Go",serverHop)
-addToggle(pWorld,"Анти-АФК","Эмуляция клика каждые 60 сек",st.antiAfk,function(v) st.antiAfk=v end)
-addAction(pWorld,"Копировать JobId / Ссылку","JobId + ссылка на игру в буфер","Copy",copyJob)
+addAction("world","Перезаход (Rejoin)","Переподключение к серверу","Go",rejoin)
+addAction("world","Смена сервера (Server Hop)","Ищет другой сервер игры","Go",serverHop)
+addToggle("world","Анти-АФК","Эмуляция клика каждые 60 сек",st.antiAfk,function(v) st.antiAfk=v end)
+addAction("world","Копировать JobId / Ссылку","JobId + ссылка на игру в буфер","Copy",copyJob)
 
--- ФИЛЬТР ПОИСКА
+-- ФИЛЬТР ПОИСКА (ПОКАЗ КАРТОЧЕК АКТИВНОЙ ВКЛАДКИ)
 applySearch = function()
     local q = string.lower(searchBox.Text or "")
+    local activeId = activeTab and activeTab.id or "player"
     for _, c in ipairs(allCards) do
         local match = (q == "") or (string.find(string.lower(c.title), q, 1, true) ~= nil)
         if c.card then
-            c.card.Visible = match and (c.tab == (activeTab and activeTab.id))
+            c.card.Visible = match and (c.tab == activeId)
         end
     end
 end
@@ -1551,29 +1602,33 @@ searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
 --  ШЕСТЕРЁНКА (НАСТРОЙКИ)
 -- ============================================================
 gearPanel=Instance.new("Frame",mFrame)
-gearPanel.Size=UDim2.new(1-SW-12,1,-70)
+gearPanel.Size=UDim2.new(1-SW-16,1,-68)
 gearPanel.Position=UDim2.new(0,SW+8,0,60)
-gearPanel.BackgroundTransparency=1; gearPanel.Visible=false; gearPanel.ZIndex=4
+gearPanel.BackgroundTransparency=1; gearPanel.Visible=false; gearPanel.ZIndex=2
 
 local gearTop=Instance.new("Frame",gearPanel)
 gearTop.Size=UDim2.new(1,-8,0,24); gearTop.Position=UDim2.new(0,0,0,0)
-gearTop.BackgroundTransparency=1
+gearTop.BackgroundTransparency=1; gearTop.ZIndex=2
 
 local gHeader=Instance.new("TextLabel",gearTop)
 gHeader.Size=UDim2.new(1,-60,1,0); gHeader.Position=UDim2.new(0,0,0,0)
 gHeader.BackgroundTransparency=1; gHeader.Text="⚙ Настройки"
 gHeader.Font=Enum.Font.GothamBold; gHeader.TextSize=11; gHeader.TextColor3=C.TXT
-gHeader.TextXAlignment=Enum.TextXAlignment.Left
+gHeader.TextXAlignment=Enum.TextXAlignment.Left; gHeader.ZIndex=3
 
 local bBack=Instance.new("TextButton",gearTop)
 bBack.Size=UDim2.new(0,54,0,20); bBack.Position=UDim2.new(1,-54,0,2)
 bBack.BackgroundColor3=C.CARD2; bBack.BorderSizePixel=0; bBack.Text="Назад"
 bBack.Font=Enum.Font.GothamBold; bBack.TextSize=9; bBack.TextColor3=C.TXT
-bBack.AutoButtonColor=false; mkCorner(bBack,6)
+bBack.AutoButtonColor=false; bBack.ZIndex=3; mkCorner(bBack,6)
 bBack.MouseButton1Click:Connect(function()
     gearPanel.Visible=false
     contentScroll.Visible=true
-    if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label end
+    contentHeader.Visible=true
+    if activeTab then
+        contentHeader.Text=activeTab.emoji.." "..activeTab.label
+        applySearch()
+    end
 end)
 
 gearList=Instance.new("ScrollingFrame",gearPanel)
@@ -1582,7 +1637,7 @@ gearList.BackgroundTransparency=1; gearList.BorderSizePixel=0
 gearList.ScrollBarThickness=2; gearList.ScrollBarImageColor3=C.ACCENT
 gearList.CanvasSize=UDim2.new(0,0,0,0)
 gearList.AutomaticCanvasSize=Enum.AutomaticSize.Y
-gearList.ZIndex=4
+gearList.ZIndex=2
 
 local gLay=Instance.new("UIListLayout",gearList)
 gLay.Padding=UDim.new(0,5); gLay.SortOrder=Enum.SortOrder.LayoutOrder
@@ -1590,19 +1645,19 @@ gLay.Padding=UDim.new(0,5); gLay.SortOrder=Enum.SortOrder.LayoutOrder
 local function mkGearToggle(titleTxt, descTxt, init, cb)
     local card=Instance.new("Frame",gearList)
     card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
     mkCorner(card,7); mkStroke(card,C.STROKE,1)
     local tl=Instance.new("TextLabel",card)
     tl.Size=UDim2.new(1,-40,0,14); tl.Position=UDim2.new(0,8,0,5)
     tl.BackgroundTransparency=1; tl.Text=titleTxt
     tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
     if descTxt then
         local dl=Instance.new("TextLabel",card)
         dl.Size=UDim2.new(1,-40,0,14); dl.Position=UDim2.new(0,8,0,19)
         dl.BackgroundTransparency=1; dl.Text=descTxt
         dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-        dl.TextXAlignment=Enum.TextXAlignment.Left
+        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
     end
     local setT=mkToggle(card,init,cb)
     return setT
@@ -1611,29 +1666,29 @@ end
 local function mkGearBtn(titleTxt, descTxt, btnTxt, cb)
     local card=Instance.new("Frame",gearList)
     card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
     mkCorner(card,7); mkStroke(card,C.STROKE,1)
     local tl=Instance.new("TextLabel",card)
     tl.Size=UDim2.new(1,-76,0,14); tl.Position=UDim2.new(0,8,0,5)
     tl.BackgroundTransparency=1; tl.Text=titleTxt
     tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
     if descTxt then
         local dl=Instance.new("TextLabel",card)
         dl.Size=UDim2.new(1,-76,0,14); dl.Position=UDim2.new(0,8,0,19)
         dl.BackgroundTransparency=1; dl.Text=descTxt
         dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-        dl.TextXAlignment=Enum.TextXAlignment.Left
+        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
     end
     local b=Instance.new("TextButton",card)
     b.Size=UDim2.new(0,60,0,20); b.Position=UDim2.new(1,-66,0.5,-10)
     b.BackgroundColor3=C.ACCENT; b.BorderSizePixel=0; b.Text=btnTxt
     b.Font=Enum.Font.GothamBold; b.TextSize=9; b.TextColor3=C.TXT
-    b.AutoButtonColor=false; b.ZIndex=5; mkCorner(b,6)
+    b.AutoButtonColor=false; b.ZIndex=3; mkCorner(b,6)
     b.MouseButton1Click:Connect(function()
-        b.BackgroundColor3=C.CARD2
+        tween(b, 0.1, {BackgroundColor3=C.CARD2})
         task.delay(0.15,function()
-            if b and b.Parent then b.BackgroundColor3=C.ACCENT end
+            if b and b.Parent then tween(b, 0.12, {BackgroundColor3=C.ACCENT}) end
         end)
         cb()
     end)
@@ -1678,7 +1733,6 @@ local function loadCfg()
     end
 end
 
--- ФПС/Пинг
 mkGearToggle("ФПС/Пинг","Отдельное окно с FPS и пингом",false,function(v)
     fpsEnabled=v
     if v then
@@ -1736,6 +1790,7 @@ themeBtn.MouseButton1Click:Connect(function()
     gearPanel.Visible=true
     contentScroll.Visible=false
     contentHeader.Text="⚙ Настройки"
+    tween(gearPanel, 0.15, {Position = UDim2.new(0, SW+8, 0, 60)})
 end)
 
 -- РЕСПАВН
@@ -1770,15 +1825,7 @@ end)
 
 -- СТАРТ
 fixClouds(false)
-activeTab=pPlayer
-for _,x in ipairs(tabs) do
-    local on=(x==pPlayer)
-    x.panel.Visible=on
-    x.btn.BackgroundColor3=on and C.CARD or C.SIDE
-    x.lb.TextColor3=on and C.TXT or C.SUB
-    x.ul.BackgroundTransparency=on and 0 or 1
-end
-contentHeader.Text=pPlayer.emoji.." "..pPlayer.label
+selectTab(pPlayer)
 
 loadCfg()
 
@@ -1790,4 +1837,4 @@ else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v12.2] Загружен | KIXDEV UI | Cloud fix")
+print("[ADMIN_SOFT1 v13] Загружен | KIXDEV UI + Плавные вкладки | Фикс карточек")
