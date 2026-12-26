@@ -1,8 +1,8 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v4 | Dead Rails / 99 Nights style
+--  ADMIN_SOFT1.lua v6 | Dead Rails / 99 Nights style
 --  Ключ: САНТА_123 | Меню: RightCtrl / 🔥
 --  Вкладки: 👤 ИГРОК | 🎯 СОФТ | 😈 СЕКРЕТ
---  Полёт: джойстик + камера (3D) + кнопки ⬆/⬇
+--  ФАРМ KILL: только игроки из вражеской команды
 -- ============================================================
 
 local Players = game:GetService("Players")
@@ -11,6 +11,7 @@ local RS = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local Stats = game:GetService("Stats")
 local WS = game:GetService("Workspace")
+local Rep = game:GetService("ReplicatedStorage")
 
 local LP = Players.LocalPlayer
 local PG = LP:WaitForChild("PlayerGui")
@@ -240,12 +241,12 @@ local function btnOn(b, on) b.BackgroundColor3 = on and C.RACT or C.RBTN end
 
 local st = {
     god=false, noclip=false, fly=false, invis=false, fire=false, fps=false,
-    moneyFarm=false, wallbang=false,
+    moneyFarm=false, wallbang=false, farmKill=false,
     esp=false, cross=false, aim=false, trig=false, ammo=false, hammer=false,
     speed=16, jump=50, flySpd=65, antiKick=false,
     flyVel=nil, flyForce=nil, flyGyro=nil, noclipConn=nil, fireEmit=nil,
     espObjs={}, savedP={}, invisSaved={}, hammerCd=0,
-    wallSaved={}, upH=false, dnH=false
+    wallSaved={}, upH=false, dnH=false, killCd=0
 }
 
 local function low(n) return string.lower(tostring(n)) end
@@ -268,7 +269,7 @@ local function isPlayerOrChar(obj)
     return false
 end
 
--- ПОЛЁТ: ТОЛЬКО ⬆ / ⬇ + ДЖОЙСТИК ПО КАМЕРЕ
+-- ПОЛЁТ (ДЖОЙСТИК ПО КАМЕРЕ + ⬆/⬇)
 local flyU = Instance.new("TextButton", mGui)
 flyU.Size = UDim2.new(0,40,0,40); flyU.Position = UDim2.new(1,-90,1,-110)
 flyU.BackgroundColor3 = C.RBTN; flyU.BorderSizePixel = 0; flyU.Text = "⬆"
@@ -351,7 +352,6 @@ RS.Heartbeat:Connect(function()
             if UIS:IsKeyDown(Enum.KeyCode.D) then mv += Vector3.new(1,0,0) end
         end
 
-        -- Полное направление по камере (включая наклон вверх/вниз)
         local worldDir = cam.CFrame:VectorToWorldSpace(Vector3.new(mv.X, 0, mv.Z))
         local wm = Vector3.new(0,0,0)
         if worldDir.Magnitude > 0.05 then
@@ -364,7 +364,6 @@ RS.Heartbeat:Connect(function()
 
         st.flyVel.Velocity = wm + Vector3.new(0, vert*45, 0)
 
-        -- Персонаж остаётся ровным по горизонтали, но смотрит куда камера
         local pos = rp.Position
         local flat = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
         if flat.Magnitude < 0.01 then flat = Vector3.new(0,0,-1) end
@@ -576,12 +575,14 @@ local function getTarget(maxD)
     local best, bd = nil, -1
     for _, p in ipairs(Players:GetPlayers()) do
         if p ~= LP and p.Character then
-            local hd = p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart")
-            if hd then
-                local d = (hd.Position - org).Magnitude
-                if d <= maxD then
-                    local dot = (hd.Position - org).Unit:Dot(lk)
-                    if dot > bd and dot > 0.85 then best, bd = hd, dot end
+            if not (LP.Team and p.Team and p.Team == LP.Team) then
+                local hd = p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart")
+                if hd then
+                    local d = (hd.Position - org).Magnitude
+                    if d <= maxD then
+                        local dot = (hd.Position - org).Unit:Dot(lk)
+                        if dot > bd and dot > 0.85 then best, bd = hd, dot end
+                    end
                 end
             end
         end
@@ -627,32 +628,68 @@ task.spawn(function()
     end
 end)
 
--- +500 ДЕНЕГ / СЕК
+-- ФАРМ ДЕНЕГ: CASH / COINS / MONEY / DIAMONDS (+500/сек)
 task.spawn(function()
     while true do
         task.wait(1)
         if st.moneyFarm then
-            local roots = {LP, LP:FindFirstChild("leaderstats"), LP:FindFirstChild("Stats"), LP:FindFirstChild("Values"), PG}
-            local names = {"money","cash","coin","diamond","gem","рубл","деньг","бабк","gold","золот","bond","dollar","доллар","$"}
-            for _, root in ipairs(roots) do
-                if root then
-                    for _, d in ipairs(root:GetDescendants()) do
-                        if d:IsA("IntValue") or d:IsA("NumberValue") then
-                            local n = low(d.Name)
-                            for _, k in ipairs(names) do
-                                if n:find(k, 1, true) then
-                                    pcall(function() d.Value = d.Value + 500 end)
-                                    break
-                                end
-                            end
+            local names = {
+                "cash", "coins", "coin", "money", "diamond", "gem",
+                "рубл", "деньг", "бабк", "gold", "золот", "bond", "dollar", "доллар", "$"
+            }
+            local function addVal(d)
+                if d:IsA("IntValue") or d:IsA("NumberValue") then
+                    local n = low(d.Name)
+                    for _, k in ipairs(names) do
+                        if n:find(k, 1, true) then
+                            pcall(function() d.Value = d.Value + 500 end)
+                            break
+                        end
+                    end
+                elseif d:IsA("StringValue") then
+                    local n = low(d.Name)
+                    for _, k in ipairs(names) do
+                        if n:find(k, 1, true) then
+                            pcall(function()
+                                local num = tonumber(d.Value)
+                                if num then d.Value = tostring(num + 500) end
+                            end)
+                            break
                         end
                     end
                 end
             end
-            for _, attr in ipairs({"Money","Cash","Coins","Diamonds","Gems","Рубли","Деньги","Bonds","Gold"}) do
+
+            local roots = {
+                LP,
+                LP:FindFirstChild("leaderstats"),
+                LP:FindFirstChild("Stats"),
+                LP:FindFirstChild("Values"),
+                LP.Character,
+                PG,
+                WS,
+                Rep
+            }
+            for _, root in ipairs(roots) do
+                if root then
+                    for _, d in ipairs(root:GetDescendants()) do
+                        addVal(d)
+                    end
+                end
+            end
+
+            for _, attr in ipairs({"Cash","Coins","Money","Coin","Diamonds","Gems","Рубли","Деньги","Bonds","Gold"}) do
                 pcall(function()
                     local cur = LP:GetAttribute(attr)
-                    if type(cur) == "number" then LP:SetAttribute(attr, cur + 500) end
+                    if type(cur) == "number" then
+                        LP:SetAttribute(attr, cur + 500)
+                    end
+                    if LP.Character then
+                        local cur2 = LP.Character:GetAttribute(attr)
+                        if type(cur2) == "number" then
+                            LP.Character:SetAttribute(attr, cur2 + 500)
+                        end
+                    end
                 end)
             end
         end
@@ -704,6 +741,89 @@ task.spawn(function()
     end
 end)
 
+-- ============================================================
+--  ФАРМ KILL: ТОЛЬКО ИГРОКИ ИЗ ВРАЖЕСКОЙ КОМАНДЫ
+-- ============================================================
+local function isAllyPlayer(p)
+    if p == LP then return true end
+    if LP.Team then
+        if p.Team == LP.Team then return true end
+    end
+    return false
+end
+
+local function getEnemyPlayer()
+    local cands = {}
+    local myPos = Vector3.zero
+    if LP.Character and LP.Character:FindFirstChild("HumanoidRootPart") then
+        myPos = LP.Character.HumanoidRootPart.Position
+    end
+
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= LP and not isAllyPlayer(p) and p.Character then
+            -- Если команда есть у меня, берем только игроков с другой командой
+            local validEnemy = true
+            if LP.Team and p.Team then
+                if p.Team == LP.Team then validEnemy = false end
+            elseif LP.Team and not p.Team then
+                -- игрок без команды — не считаем врагом, если у нас есть команда
+                validEnemy = false
+            end
+
+            if validEnemy then
+                local hum = p.Character:FindFirstChildOfClass("Humanoid")
+                local hrp = p.Character:FindFirstChild("HumanoidRootPart")
+                if hum and hrp and hum.Health > 0 then
+                    table.insert(cands, {
+                        char = p.Character,
+                        hum = hum,
+                        hrp = hrp,
+                        dist = (hrp.Position - myPos).Magnitude
+                    })
+                end
+            end
+        end
+    end
+
+    if #cands == 0 then return nil end
+    table.sort(cands, function(a, b) return a.dist < b.dist end)
+    return cands[1]
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.15)
+        if st.farmKill then
+            local now = tick()
+            if now - st.killCd >= 0.15 then
+                local t = getEnemyPlayer()
+                if t and LP.Character then
+                    local myHrp = LP.Character:FindFirstChild("HumanoidRootPart")
+                    if myHrp then
+                        local ok = pcall(function()
+                            local tPos = t.hrp.Position
+                            local back = t.hrp.CFrame.LookVector * -3
+                            local dest = tPos + back + Vector3.new(0, 2, 0)
+                            LP.Character:PivotTo(CFrame.new(dest))
+                            myHrp.CFrame = CFrame.new(dest)
+                        end)
+                        if ok then
+                            task.wait(0.05)
+                            pcall(function()
+                                t.hum:TakeDamage(999999)
+                                t.hum.Health = 0
+                            end)
+                            local tool = LP.Character:FindFirstChildOfClass("Tool")
+                            if tool then pcall(function() tool:Activate() end) end
+                            st.killCd = tick()
+                        end
+                    end
+                end
+            end
+        end
+    end
+end)
+
 -- MAIN LOOP
 RS.Heartbeat:Connect(function()
     local c = LP.Character
@@ -752,7 +872,7 @@ local bFire = mkBtn(pPlayer, "Огонь сзади: ВЫКЛ", 5, y, hw, 22)
 local bFps = mkBtn(pPlayer, "Буст ФПС: ВЫКЛ", 5+hw+4, y, hw, 22); y += 26
 
 local bHam = mkBtn(pPlayer, "Бан Хаммер: НЕ ПОЛУЧЕН", 5, y, 202, 22); y += 26
-local bMoney = mkBtn(pPlayer, "+500 денег/сек: ВЫКЛ", 5, y, 202, 22); y += 26
+local bMoney = mkBtn(pPlayer, "+500 Cash/Coins/сек: ВЫКЛ", 5, y, 202, 22); y += 26
 
 local function addInput(parent, labelTxt, defVal, yPos, cb)
     local l = Instance.new("TextLabel", parent)
@@ -792,7 +912,7 @@ bFire.MouseButton1Click:Connect(function() setFire(not st.fire); bFire.Text = "�
 bFps.MouseButton1Click:Connect(function() setFpsBoost(not st.fps); bFps.Text = "Буст ФПС: "..(st.fps and "ВКЛ" or "ВЫКЛ"); btnOn(bFps, st.fps) end)
 bMoney.MouseButton1Click:Connect(function()
     st.moneyFarm = not st.moneyFarm
-    bMoney.Text = "+500 денег/сек: "..(st.moneyFarm and "ВКЛ" or "ВЫКЛ")
+    bMoney.Text = "+500 Cash/Coins/сек: "..(st.moneyFarm and "ВКЛ" or "ВЫКЛ")
     btnOn(bMoney, st.moneyFarm)
 end)
 bHam.MouseButton1Click:Connect(function()
@@ -810,7 +930,8 @@ local bAim = mkBtn(pSoft, "Аим бот: ВЫКЛ", 5, sy, hw, 22)
 local bTrig = mkBtn(pSoft, "Триггер бот: ВЫКЛ", 5+hw+4, sy, hw, 22); sy += 26
 local bEsp = mkBtn(pSoft, "ESP (белая обводка): ВЫКЛ", 5, sy, 202, 22); sy += 26
 local bAmmo = mkBtn(pSoft, "Беск. патроны: ВЫКЛ", 5, sy, 202, 22); sy += 26
-local bWall = mkBtn(pSoft, "Стрельба сквозь стены: ВЫКЛ", 5, sy, 202, 22)
+local bWall = mkBtn(pSoft, "Стрельба сквозь стены: ВЫКЛ", 5, sy, 202, 22); sy += 26
+local bFarmKill = mkBtn(pSoft, "ФАРМ KILL (игроки-враги): ВЫКЛ", 5, sy, 202, 22)
 
 bCross.MouseButton1Click:Connect(function() setCross(not st.cross); bCross.Text = "Крестный прицел: "..(st.cross and "ВКЛ" or "ВЫКЛ"); btnOn(bCross, st.cross) end)
 bAim.MouseButton1Click:Connect(function() st.aim = not st.aim; bAim.Text = "Аим бот: "..(st.aim and "ВКЛ" or "ВЫКЛ"); btnOn(bAim, st.aim) end)
@@ -822,6 +943,11 @@ bWall.MouseButton1Click:Connect(function()
     bWall.Text = "Стрельба сквозь стены: "..(st.wallbang and "ВКЛ" or "ВЫКЛ")
     btnOn(bWall, st.wallbang)
 end)
+bFarmKill.MouseButton1Click:Connect(function()
+    st.farmKill = not st.farmKill
+    bFarmKill.Text = "ФАРМ KILL: "..(st.farmKill and "ВКЛ" or "ВЫКЛ")
+    btnOn(bFarmKill, st.farmKill)
+end)
 
 -- ============================================================
 --  ВКЛАДКА 3: СЕКРЕТ
@@ -829,7 +955,7 @@ end)
 local ey = 8
 local bTpCur = mkBtn(pSecret, "ТП по прицелу", 5, ey, 202, 22); ey += 26
 local bTpAll = mkBtn(pSecret, "Телепортировать всех ко мне", 5, ey, 202, 22); ey += 26
-local bKillAll = mkBtn(pSecret, "Убить всех", 5, ey, 202, 22); ey += 26
+local bKillAll = mkBtn(pSecret, "Убить всех врагов", 5, ey, 202, 22); ey += 26
 local bSlowAll = mkBtn(pSecret, "Замедлить всех до 5", 5, ey, 202, 22); ey += 26
 local bLeave = mkBtn(pSecret, "Выйти с сервера", 5, ey, 202, 22)
 
@@ -838,7 +964,7 @@ bTpAll.MouseButton1Click:Connect(function()
     local c = LP.Character; local hrp = c and c:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character then
+        if not isAllyPlayer(p) and p.Character then
             local th = p.Character:FindFirstChild("HumanoidRootPart")
             if th then pcall(function() p.Character:PivotTo(hrp.CFrame * CFrame.new(math.random(-4,4),0,math.random(-4,4))) end) end
         end
@@ -846,7 +972,7 @@ bTpAll.MouseButton1Click:Connect(function()
 end)
 bKillAll.MouseButton1Click:Connect(function()
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character then
+        if not isAllyPlayer(p) and p.Character then
             local h = p.Character:FindFirstChildOfClass("Humanoid")
             if h then pcall(function() h.Health = 0 end) end
         end
@@ -854,7 +980,7 @@ bKillAll.MouseButton1Click:Connect(function()
 end)
 bSlowAll.MouseButton1Click:Connect(function()
     for _, p in ipairs(Players:GetPlayers()) do
-        if p ~= LP and p.Character then
+        if not isAllyPlayer(p) and p.Character then
             local h = p.Character:FindFirstChildOfClass("Humanoid")
             if h then pcall(function() h.WalkSpeed = 5 end) end
         end
@@ -938,4 +1064,4 @@ if keyOK then
     blur.Enabled = false; ps:Destroy(); openM(); selTab("player")
 end
 
-print("[ADMIN_SOFT1 v4] Загружен | Полёт 3D по камере + ⬆/⬇")
+print("[ADMIN_SOFT1 v6] Загружен | ФАРМ KILL -> игроки вражеской команды")
