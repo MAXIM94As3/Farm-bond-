@@ -1,7 +1,7 @@
 -- ============================================================
---  SOFT20.lua v2 | 99 НОЧЕЙ В ЛЕСУ
+--  SOFT20.lua v5 | 99 НОЧЕЙ В ЛЕСУ
 --  Вкладки: 1.ИГРОК | 2.ДЮП | 3.ФАРМ
---  Лимит: макс 5 предметов за 3 сек (защита Recycler)
+--  + Появление детей (Dino/Kraken/Squid/Koala Kid) к костру
 -- ============================================================
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -77,7 +77,7 @@ local function drag(fr, h)
     end)
 end
 
--- ГЛАВНОЕ МЕНЮ
+-- МЕНЮ
 local mGui = Instance.new("ScreenGui", PG)
 mGui.Name = "Soft20Gui"; mGui.ResetOnSpawn = false; mGui.DisplayOrder = 10
 
@@ -94,7 +94,7 @@ drag(mFrame, top)
 
 local title = Instance.new("TextLabel", top)
 title.Size = UDim2.new(1,-70,1,0); title.Position = UDim2.new(0,10,0,0)
-title.BackgroundTransparency = 1; title.Text = "SOFT20 v2 | 99 НОЧЕЙ"
+title.BackgroundTransparency = 1; title.Text = "SOFT20 v5 | 99 НОЧЕЙ"
 title.Font = Enum.Font.SourceSansBold; title.TextSize = 13; title.TextColor3 = C.W
 title.TextXAlignment = Enum.TextXAlignment.Left
 
@@ -110,7 +110,6 @@ clBtn.BackgroundColor3 = C.RACT; clBtn.BorderSizePixel = 0; clBtn.Text = "✕"
 clBtn.Font = Enum.Font.SourceSansBold; clBtn.TextSize = 13; clBtn.TextColor3 = C.W
 Instance.new("UICorner", clBtn).CornerRadius = UDim.new(0,6)
 
--- КВАДРАТИК СВОРАЧИВАНИЯ ⚡
 local fBtn = Instance.new("TextButton", mGui)
 fBtn.Size = UDim2.new(0,36,0,36); fBtn.Position = UDim2.new(0,10,0.5,-18)
 fBtn.BackgroundColor3 = C.RBTN; fBtn.BorderSizePixel = 0; fBtn.Text = "⚡"
@@ -153,25 +152,20 @@ local function addTab(id, emoji, label)
     btn.BackgroundColor3 = C.PANEL; btn.BorderSizePixel = 0
     btn.AutoButtonColor = false; btn.Text = ""; btn.ZIndex = 4
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0,8)
-
     local ic = Instance.new("TextLabel", btn)
     ic.Size = UDim2.new(1,0,0,40); ic.Position = UDim2.new(0,0,0,8)
     ic.BackgroundTransparency = 1; ic.Text = emoji
     ic.Font = Enum.Font.SourceSansBold; ic.TextSize = 26; ic.TextColor3 = C.W; ic.ZIndex = 5
-
     local lb = Instance.new("TextLabel", btn)
     lb.Size = UDim2.new(1,-4,0,26); lb.Position = UDim2.new(0,2,0,52)
     lb.BackgroundTransparency = 1; lb.Text = label
     lb.Font = Enum.Font.SourceSansBold; lb.TextSize = 10; lb.TextColor3 = C.W; lb.ZIndex = 5
-
     local ul = Instance.new("Frame", btn)
     ul.Name = "UL"; ul.Size = UDim2.new(0.8,0,0,2); ul.Position = UDim2.new(0.1,0,1,-3)
     ul.BackgroundColor3 = C.W; ul.BorderSizePixel = 0; ul.BackgroundTransparency = 0.7; ul.ZIndex = 5
-
     local panel = Instance.new("Frame", cont)
     panel.Size = UDim2.new(1,0,1,0); panel.BackgroundTransparency = 1
     panel.Visible = false; panel.ZIndex = 3
-
     table.insert(tabs, {id=id, btn=btn, panel=panel})
     btn.MouseButton1Click:Connect(function() selTab(id) end)
     return panel
@@ -211,17 +205,20 @@ local function mkInput(parent, labelTxt, defVal, x, y, w, cb)
     end)
 end
 
--- ГЛОБАЛЬНЫЙ ЛИМИТ: 5 предметов / 3 сек
+-- ЛИМИТ: 5 предметов / 3 сек
 local RATE_MAX = 5
 local RATE_TIME = 3
-local rateCount = 0
 local rateStart = tick()
-local function takeSlot()
+local rateCount = 0
+local function resetRate()
     local now = tick()
     if now - rateStart >= RATE_TIME then
         rateStart = now
         rateCount = 0
     end
+end
+local function canTake()
+    resetRate()
     if rateCount < RATE_MAX then
         rateCount = rateCount + 1
         return true
@@ -234,7 +231,8 @@ local S = {
     noclip=false, fly=false, god=false, espEnt=false, espChest=false,
     speed=16, flySpd=65,
     dupeGun=false, dupeMain=false, dupeGem=false, dupeFood=false, killAnimals=false,
-    farmWood=false, farmScrap=false, farmWoodV2=false,
+    farmFuel=false, farmScrap=false, farmWoodV2=false,
+    kidsDone=false,
     noclipConn=nil, flyVel=nil, flyForce=nil, flyGyro=nil,
     espObjs={}, upH=false, dnH=false
 }
@@ -347,7 +345,7 @@ RS.Heartbeat:Connect(function()
     end
 end)
 
--- ПОИСК ПО ИМЕНАМ
+-- ПОИСК
 local function low(n) return string.lower(tostring(n)) end
 local function hasAny(name, list)
     local l = low(name)
@@ -364,17 +362,22 @@ local MAIN_WORDS = {"топор", "axe", "бензопил", "сабля", "но
 local GEM_WORDS = {"diamonds", "diamond", "алмаз", "гем", "gem", "кристалл", "изумруд"}
 local FOOD_WORDS = {"ягод", "berry", "berries", "мясо", "meat", "стейк", "steak", "ребр", "яблоко", "apple", "морков", "carrot", "кукуруз", "corn", "тыкв", "pumpkin", "чили", "chili", "еда", "food"}
 
-local WOOD_WORDS = {"стул", "chair", "уголь", "coal", "бревно", "полено", "канистра", "бочка", "топлив", "fuel", "бензин"}
-local SCRAP_WORDS = {"болт", "bolt", "листов", "sheet", "облом", "нло", "ufo", "компонент", "вентилятор", "fan", "лом", "scrap", "металл"}
+-- ТОПЛИВО → КОСТЁР
+local FUEL_WORDS = {"уголь", "coal", "канистра", "canister", "нефтян", "бочка", "barrel", "топлив", "fuel", "бензин", "gasoline", "труп", "corpse", "carcass"}
+
+-- ДЕРЕВО → RECYCLER (V2 без топлива)
+local WOOD_RECY_WORDS = {"стул", "chair", "бревно", "полено", "log", "древес", "wood"}
+
+local SCRAP_WORDS = {"болт", "bolt", "листов", "sheet", "облом", "нло", "ufo", "компонент", "вентилятор", "fan", "лом", "scrap", "metal", "металл"}
 local RECY_WORDS = {"recycler", "переработ", "grinder", "shredder", "дробил", "станок"}
 local CRAFT_WORDS = {"crafting bench", "craftingbench", "верстак"}
+local CAMP_WORDS = {"campfire", "костер", "костёр", "firepit", "fire pit", "костровище"}
 
--- ЧЁРНЫЙ СПИСОК СТРУКТУР (чтобы V2 не тащил дома)
 local STRUCT_SKIP = {
     "house", "дом", "wall", "стен", "door", "двер", "roof", "крыш", "floor", "пол",
     "building", "здан", "shelter", "приют", "bench", "верстак", "recycler", "переработ",
     "campfire", "костер", "костёр", "tent", "палатк", "fence", "забор", "bridge", "мост",
-    "stairs", "лестниц", "window", "окн", "beam", "балка", "plank", "доска", "frame", "каркас"
+    "stairs", "лестниц", "window", "окн"
 }
 
 local function isPlayerOrChar(obj)
@@ -392,10 +395,33 @@ local function isStructure(obj)
     local nm = obj.Name
     if hasAny(nm, STRUCT_SKIP) then return true end
     local par = obj.Parent
-    local depth = 0
-    while par and par ~= WS and depth < 2 do
-        if hasAny(par.Name, STRUCT_SKIP) then return true end
-        par = par.Parent; depth = depth + 1
+    if par and par ~= WS and hasAny(par.Name, {"house", "дом", "wall", "стен", "door", "двер", "roof", "крыш", "shelter", "приют", "building", "здан", "tent", "палатк", "fence", "забор"}) then
+        return true
+    end
+    return false
+end
+
+local function movedRecently(obj, key, cd)
+    local t = obj:GetAttribute(key)
+    if t and (tick() - t) < (cd or 4) then return true end
+    return false
+end
+local function markMoved(obj, key)
+    pcall(function() obj:SetAttribute(key, tick()) end)
+end
+
+-- ОПОЗНАВАНИЕ ДЕТЕЙ: Dino Kid, Kraken Kid, Squid Kid, Koala Kid
+local function isKidName(nm)
+    local l = low(nm)
+    if l:find("kid", 1, true) then
+        if l:find("dino", 1, true) or l:find("kraken", 1, true)
+            or l:find("squid", 1, true) or l:find("koala", 1, true) then
+            return true
+        end
+    end
+    local compact = l:gsub("[%s_%-]", "")
+    if compact == "dinokid" or compact == "krakenkid" or compact == "squidkid" or compact == "koalakid" then
+        return true
     end
     return false
 end
@@ -407,7 +433,6 @@ local function updESP()
     end
     S.espObjs = {}
     if not S.espEnt and not S.espChest then return end
-
     local seen = {}
     for _, d in ipairs(WS:GetDescendants()) do
         if (d:IsA("Model") or d:IsA("BasePart")) and not isPlayerOrChar(d) then
@@ -443,7 +468,35 @@ task.spawn(function()
     end
 end)
 
--- ПОЗИЦИЯ RECYCLER / ИГРОКА
+-- ПОЗИЦИИ
+local function getCampfirePos()
+    for _, d in ipairs(WS:GetDescendants()) do
+        if (d:IsA("Model") or d:IsA("BasePart")) and not isPlayerOrChar(d) then
+            if hasAny(d.Name, CAMP_WORDS) then
+                local targetPart = nil
+                if d:IsA("Model") then
+                    for _, p in ipairs(d:GetDescendants()) do
+                        if p:IsA("BasePart") and (hasAny(p.Name, {"fuel", "burn", "fire", "топл", "огон", "interact", "touch"}) or p.Name == "Part") then
+                            targetPart = p; break
+                        end
+                    end
+                    local ok, cf = pcall(function() return d:GetPivot() end)
+                    local pos = (ok and cf) and cf.Position or (d.PrimaryPart and d.PrimaryPart.Position)
+                    if not pos then
+                        for _, p in ipairs(d:GetDescendants()) do
+                            if p:IsA("BasePart") then pos = p.Position; break end
+                        end
+                    end
+                    if pos then return pos + Vector3.new(0, 1.5, 0), targetPart, d end
+                elseif d:IsA("BasePart") then
+                    return d.Position + Vector3.new(0, 1, 0), d, d
+                end
+            end
+        end
+    end
+    return Vector3.new(0, 10, 0), nil, nil
+end
+
 local function getRecyclerPos()
     for _, d in ipairs(WS:GetDescendants()) do
         if (d:IsA("Model") or d:IsA("BasePart")) and not isPlayerOrChar(d) then
@@ -468,7 +521,6 @@ local function getPlayerPos()
     return Vector3.new(0,10,0)
 end
 
--- ПЕРЕМЕЩЕНИЕ / КЛОН
 local function moveObj(obj, pos)
     pcall(function()
         if obj:IsA("Model") then
@@ -479,11 +531,63 @@ local function moveObj(obj, pos)
     end)
 end
 
-local function cloneToPlayer(src)
-    if not src or src:GetAttribute("S20Cloned") then return false end
+-- ТРИГГЕР КОСТРА
+local function triggerCampfireTouch(part, campPart, campModel)
+    if not part or not part:IsA("BasePart") then return end
+    if campPart and firetouchinterest then
+        pcall(function()
+            firetouchinterest(part, campPart, 0)
+            task.wait(0.06)
+            firetouchinterest(part, campPart, 1)
+        end)
+    end
+    local searchRoot = campModel or campPart
+    if searchRoot then
+        for _, d in ipairs(searchRoot:GetDescendants()) do
+            if d:IsA("ProximityPrompt") then
+                pcall(function()
+                    d.HoldDuration = 0
+                    d:InputHoldBegin()
+                    task.wait(0.05)
+                    d:InputHoldEnd()
+                end)
+            end
+        end
+    end
+end
+
+local function cloneToCampfire(src)
+    local cPos, cPart, cModel = getCampfirePos()
     local cl = src:Clone()
     if not cl then return false end
-    cl:SetAttribute("S20Cloned", true)
+    if cl:IsA("Tool") then
+        local bp = LP:FindFirstChildOfClass("Backpack") or LP.Character
+        if bp then cl.Parent = bp end
+        return true
+    end
+    cl.Parent = WS
+    local off = Vector3.new(math.random(-1,1), 0, math.random(-1,1))
+    moveObj(cl, cPos + off)
+    task.spawn(function()
+        task.wait(0.08)
+        local parts = {}
+        if cl:IsA("Model") then
+            for _, p in ipairs(cl:GetDescendants()) do
+                if p:IsA("BasePart") then table.insert(parts, p) end
+            end
+        elseif cl:IsA("BasePart") then
+            table.insert(parts, cl)
+        end
+        for _, p in ipairs(parts) do
+            triggerCampfireTouch(p, cPart, cModel)
+        end
+    end)
+    return true
+end
+
+local function cloneToPlayer(src)
+    local cl = src:Clone()
+    if not cl then return false end
     if cl:IsA("Tool") then
         local bp = LP:FindFirstChildOfClass("Backpack") or LP.Character
         if bp then
@@ -496,22 +600,23 @@ local function cloneToPlayer(src)
     return true
 end
 
--- ДЮП ОБЩИЙ
+-- ДЮП
 local function runDupe(words, opts)
     opts = opts or {}
+    resetRate()
     for _, d in ipairs(WS:GetDescendants()) do
+        resetRate()
         if rateCount >= RATE_MAX then break end
-        if not d:GetAttribute("S20Cloned") and not isPlayerOrChar(d) then
+        if not isPlayerOrChar(d) then
             if (d:IsA("Model") or d:IsA("BasePart") or d:IsA("Tool")) and hasAny(d.Name, words) then
                 if not opts.allowStructure and isStructure(d) then
                     -- skip
                 else
-                    if not takeSlot() then break end
+                    if not canTake() then break end
                     if d:IsA("Tool") then
                         local bp = LP:FindFirstChildOfClass("Backpack")
                         if bp then
                             local cl = d:Clone()
-                            cl:SetAttribute("S20Cloned", true)
                             cl.Parent = bp
                         end
                     else
@@ -523,23 +628,87 @@ local function runDupe(words, opts)
     end
 end
 
--- ФАРМ ОБЩИЙ
-local function runFarm(words, toRecycler, excludeWords)
-    local targetPos = toRecycler and getRecyclerPos() or getPlayerPos()
+-- ФАРМ ТОПЛИВА В КОСТЁР
+local function runFarmFuel()
+    resetRate()
     for _, d in ipairs(WS:GetDescendants()) do
+        resetRate()
         if rateCount >= RATE_MAX then break end
-        if not d:GetAttribute("S20Farm") and not isPlayerOrChar(d) then
-            if (d:IsA("Model") or d:IsA("BasePart")) and hasAny(d.Name, words) then
-                if not isStructure(d) then
-                    local skip = excludeWords and hasAny(d.Name, excludeWords)
-                    if not skip then
-                        if not takeSlot() then break end
-                        moveObj(d, targetPos + Vector3.new(math.random(-2,2), 0, math.random(-2,2)))
-                        d:SetAttribute("S20Farm", true)
-                    end
+        if not isPlayerOrChar(d) then
+            if (d:IsA("Model") or d:IsA("BasePart")) and hasAny(d.Name, FUEL_WORDS) then
+                if not isStructure(d) and not movedRecently(d, "S20Fuel", 2) then
+                    if not canTake() then break end
+                    cloneToCampfire(d)
+                    markMoved(d, "S20Fuel")
                 end
             end
         end
+    end
+end
+
+-- ФАРМ ЛОМА В RECYCLER
+local function runFarmScrap()
+    local targetPos = getRecyclerPos()
+    resetRate()
+    for _, d in ipairs(WS:GetDescendants()) do
+        resetRate()
+        if rateCount >= RATE_MAX then break end
+        if not isPlayerOrChar(d) then
+            if (d:IsA("Model") or d:IsA("BasePart")) and hasAny(d.Name, SCRAP_WORDS) then
+                if not isStructure(d) and not movedRecently(d, "S20Scrap", 4) then
+                    if not canTake() then break end
+                    moveObj(d, targetPos + Vector3.new(math.random(-2,2), 0, math.random(-2,2)))
+                    markMoved(d, "S20Scrap")
+                end
+            end
+        end
+    end
+end
+
+-- ПОЯВЛЕНИЕ ДЕТЕЙ К КОСТРУ (один раз)
+local function bringKids()
+    if S.kidsDone then return end
+    local cPos = getCampfirePos()
+    local offsets = {
+        Vector3.new(4, 0, 0),
+        Vector3.new(-4, 0, 0),
+        Vector3.new(0, 0, 4),
+        Vector3.new(0, 0, -4),
+    }
+    local seen = {}
+    local moved = 0
+    for _, d in ipairs(WS:GetDescendants()) do
+        if not isPlayerOrChar(d) and (d:IsA("Model") or d:IsA("BasePart")) then
+            if isKidName(d.Name) then
+                local root = d:IsA("Model") and d or (d.Parent or d)
+                if not seen[root] then
+                    seen[root] = true
+                    moved += 1
+                    local off = offsets[moved] or Vector3.new(math.random(-6,6), 0, math.random(-6,6))
+                    local pos = cPos + off
+                    pcall(function()
+                        if d:IsA("Model") then
+                            d:PivotTo(CFrame.new(pos))
+                            local hrp = d:FindFirstChild("HumanoidRootPart") or d:FindFirstChild("UpperTorso") or d:FindFirstChild("Torso")
+                            if hrp and hrp:IsA("BasePart") then hrp.CFrame = CFrame.new(pos) end
+                        elseif d:IsA("BasePart") then
+                            d.CFrame = CFrame.new(pos)
+                        end
+                    end)
+                    if moved >= 4 then break end
+                end
+            end
+        end
+    end
+    if moved > 0 then
+        S.kidsDone = true
+        bKids.Text = "Появление детей: готово✅"
+        btnOn(bKids, true)
+    else
+        bKids.Text = "Дети не найдены ❌"
+        task.delay(1.5, function()
+            if not S.kidsDone then bKids.Text = "Появление детей : нет ❌" end
+        end)
     end
 end
 
@@ -548,22 +717,15 @@ task.spawn(function()
     while true do
         task.wait(1.0)
         if S.killAnimals then
-            local ppos = getPlayerPos()
             for _, d in ipairs(WS:GetDescendants()) do
                 if (d:IsA("Model") or d:IsA("BasePart")) and not isPlayerOrChar(d) then
                     if hasAny(d.Name, ENT_WORDS) then
                         local hum = d:IsA("Model") and d:FindFirstChildOfClass("Humanoid")
                         if hum then
-                            pcall(function()
-                                hum.Health = 0
-                                hum:TakeDamage(9999)
-                            end)
-                        elseif d:IsA("BasePart") then
-                            local par = d.Parent
-                            if par and par:IsA("Model") then
-                                local h2 = par:FindFirstChildOfClass("Humanoid")
-                                if h2 then pcall(function() h2.Health = 0; h2:TakeDamage(9999) end) end
-                            end
+                            pcall(function() hum.Health = 0; hum:TakeDamage(9999) end)
+                        elseif d:IsA("BasePart") and d.Parent and d.Parent:IsA("Model") then
+                            local h2 = d.Parent:FindFirstChildOfClass("Humanoid")
+                            if h2 then pcall(function() h2.Health = 0; h2:TakeDamage(9999) end) end
                         end
                     end
                 end
@@ -572,13 +734,14 @@ task.spawn(function()
     end
 end)
 
--- ФАРМ ДЕРЕВА V2 (без домов, лимит 5/3сек)
+-- ФАРМ ДЕРЕВА V2
 task.spawn(function()
     while true do
         task.wait(0.5)
         if S.farmWoodV2 then
+            resetRate()
             if rateCount >= RATE_MAX then
-                task.wait(1.5)
+                task.wait(1.2)
             else
                 local rPos = getRecyclerPos()
                 local c = LP.Character
@@ -586,24 +749,25 @@ task.spawn(function()
                 if tool then pcall(function() tool:Activate() end) end
 
                 for _, d in ipairs(WS:GetDescendants()) do
+                    resetRate()
                     if rateCount >= RATE_MAX then break end
                     if not isPlayerOrChar(d) then
                         local nm = d.Name
                         if not isStructure(d) then
                             if (d:IsA("BasePart") or d:IsA("Model"))
-                                and hasAny(nm, {"стул", "chair", "уголь", "coal", "бревно", "полено", "канистра", "бочка", "топлив", "fuel", "бензин"}) then
-                                if not hasAny(nm, {"саженец", "sapling", "seed", "семя"}) then
-                                    if not d:GetAttribute("S20V2") then
-                                        if not takeSlot() then break end
-                                        moveObj(d, rPos + Vector3.new(math.random(-2,2),0,math.random(-2,2)))
-                                        d:SetAttribute("S20V2", true)
-                                    end
+                                and hasAny(nm, WOOD_RECY_WORDS)
+                                and not hasAny(nm, FUEL_WORDS)
+                                and not hasAny(nm, {"саженец", "sapling", "seed", "семя"}) then
+                                if not movedRecently(d, "S20V2", 3) then
+                                    if not canTake() then break end
+                                    moveObj(d, rPos + Vector3.new(math.random(-2,2),0,math.random(-2,2)))
+                                    markMoved(d, "S20V2")
                                 end
                             end
-                            -- Рубка деревьев
                             if (d:IsA("Model") or d:IsA("BasePart"))
                                 and hasAny(nm, {"tree", "дерево", "гигант"})
-                                and not hasAny(nm, STRUCT_SKIP) then
+                                and not hasAny(nm, STRUCT_SKIP)
+                                and not hasAny(nm, {"саженец", "sapling"}) then
                                 if d:IsA("BasePart") then
                                     pcall(function() d.Size = Vector3.new(0.2,0.2,0.2) end)
                                 end
@@ -616,7 +780,7 @@ task.spawn(function()
     end
 end)
 
--- ЦИКЛ ДЮПА/ФАРМА
+-- ЦИКЛЫ
 task.spawn(function()
     while true do
         task.wait(0.6)
@@ -624,8 +788,8 @@ task.spawn(function()
         if S.dupeMain then runDupe(MAIN_WORDS) end
         if S.dupeGem then runDupe(GEM_WORDS) end
         if S.dupeFood then runDupe(FOOD_WORDS, {allowStructure=true}) end
-        if S.farmWood then runFarm(WOOD_WORDS, false, {"саженец", "sapling", "seed", "семя"}) end
-        if S.farmScrap then runFarm(SCRAP_WORDS, true) end
+        if S.farmFuel then runFarmFuel() end
+        if S.farmScrap then runFarmScrap() end
     end
 end)
 
@@ -683,7 +847,7 @@ end)
 local dy = 6
 local dl = Instance.new("TextLabel", pDupe)
 dl.Size = UDim2.new(1,-14,0,24); dl.Position = UDim2.new(0,6,0,dy)
-dl.BackgroundTransparency = 1; dl.Text = "Лимит: 5 предм. / 3 сек (защита игры)"
+dl.BackgroundTransparency = 1; dl.Text = "Лимит: 5 предм. / 3 сек"
 dl.Font = Enum.Font.SourceSansItalic; dl.TextSize = 9; dl.TextColor3 = C.W; dl.TextWrapped = true
 dy += 26
 
@@ -691,7 +855,8 @@ local bDupGun = mkBtn(pDupe, "ОРУЖЕЙНЫЙ ДЮП: ВЫКЛ", 6, dy, 204, 
 local bDupMain = mkBtn(pDupe, "ДЮП ОСН. (топоры/ближний бой): ВЫКЛ", 6, dy, 204, 23); dy += 27
 local bDupGem = mkBtn(pDupe, "ДЮП GEMS / Diamonds ✨🔥: ВЫКЛ", 6, dy, 204, 23); dy += 27
 local bDupFood = mkBtn(pDupe, "ДЮП ЕДЫ (ягоды/мясо): ВЫКЛ", 6, dy, 204, 23); dy += 27
-local bKillAnim = mkBtn(pDupe, "АВТО-УБИЙСТВО ЗВЕРЕЙ: ВЫКЛ", 6, dy, 204, 23); dy += 30
+local bKillAnim = mkBtn(pDupe, "АВТО-УБИЙСТВО ЗВЕРЕЙ: ВЫКЛ", 6, dy, 204, 23); dy += 27
+local bKids = mkBtn(pDupe, "Появление детей : нет ❌", 6, dy, 204, 23); dy += 27
 
 bDupGun.MouseButton1Click:Connect(function()
     S.dupeGun = not S.dupeGun
@@ -718,31 +883,35 @@ bKillAnim.MouseButton1Click:Connect(function()
     bKillAnim.Text = "АВТО-УБИЙСТВО ЗВЕРЕЙ: "..(S.killAnimals and "ВКЛ" or "ВЫКЛ")
     btnOn(bKillAnim, S.killAnimals)
 end)
+bKids.MouseButton1Click:Connect(function()
+    if S.kidsDone then return end
+    bringKids()
+end)
 
 -- ============================================================
 --  3. ФАРМ
 -- ============================================================
 local fy = 6
 local fl = Instance.new("TextLabel", pFarm)
-fl.Size = UDim2.new(1,-14,0,24); fl.Position = UDim2.new(0,6,0,fy)
-fl.BackgroundTransparency = 1; fl.Text = "Лимит: 5 предм. / 3 сек (Recycler не ломается)"
+fl.Size = UDim2.new(1,-14,0,28); fl.Position = UDim2.new(0,6,0,fy)
+fl.BackgroundTransparency = 1; fl.Text = "Топливо дупается прямо в КОСТЁР.\nЛимит: 5 предм. / 3 сек"
 fl.Font = Enum.Font.SourceSansItalic; fl.TextSize = 9; fl.TextColor3 = C.W; fl.TextWrapped = true
-fy += 26
+fy += 30
 
-local bFarmWood = mkBtn(pFarm, "ФАРМ ДЕРЕВА (стулья/уголь/топливо): ВЫКЛ", 6, fy, 204, 23); fy += 27
+local bFarmFuel = mkBtn(pFarm, "ФАРМ ТОПЛИВА В КОСТЁР: ВЫКЛ", 6, fy, 204, 23); fy += 27
 local bFarmScrap = mkBtn(pFarm, "ФАРМ ЛОМА (в Recycler): ВЫКЛ", 6, fy, 204, 23); fy += 27
 local bFarmV2 = mkBtn(pFarm, "ФАРМ ДЕРЕВА V2 (в Recycler+рубка): ВЫКЛ", 6, fy, 204, 23); fy += 28
 
 local fInfo = Instance.new("TextLabel", pFarm)
-fInfo.Size = UDim2.new(1,-14,0,40); fInfo.Position = UDim2.new(0,6,0,fy)
+fInfo.Size = UDim2.new(1,-14,0,42); fInfo.Position = UDim2.new(0,6,0,fy)
 fInfo.BackgroundTransparency = 1
-fInfo.Text = "V2 игнорирует дома, стены, Crafting Bench и Recycler. Саженцы не трогает."
+fInfo.Text = "Топливо: уголь, канистры, бочки, топливо, трупы → костёр.\nV2: только стулья/брёвна/дерево → Recycler, без топлива и саженцев."
 fInfo.Font = Enum.Font.SourceSans; fInfo.TextSize = 8; fInfo.TextColor3 = C.W; fInfo.TextWrapped = true
 
-bFarmWood.MouseButton1Click:Connect(function()
-    S.farmWood = not S.farmWood
-    bFarmWood.Text = "ФАРМ ДЕРЕВА: "..(S.farmWood and "ВКЛ" or "ВЫКЛ")
-    btnOn(bFarmWood, S.farmWood)
+bFarmFuel.MouseButton1Click:Connect(function()
+    S.farmFuel = not S.farmFuel
+    bFarmFuel.Text = "ФАРМ ТОПЛИВА В КОСТЁР: "..(S.farmFuel and "ВКЛ" or "ВЫКЛ")
+    btnOn(bFarmFuel, S.farmFuel)
 end)
 bFarmScrap.MouseButton1Click:Connect(function()
     S.farmScrap = not S.farmScrap
@@ -819,4 +988,4 @@ LP.CharacterAdded:Connect(function(char)
 end)
 
 selTab("player")
-print("[SOFT20 v2] Загружен | ИГРОК / ДЮП / ФАРМ | Лимит 5/3сек")
+print("[SOFT20 v5] Загружен | ДЮП ДЕТЕЙ: Dino/Kraken/Squid/Koala Kid")
