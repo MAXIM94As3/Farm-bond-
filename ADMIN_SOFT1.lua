@@ -1,8 +1,8 @@
 -- ============================================================
---  ADMIN_SOFT1.lua v9 | Dead Rails / 99 Nights style
+--  ADMIN_SOFT1.lua v10 | Dead Rails / 99 Nights style
 --  Ключ: САНТА_123 | Меню: RightCtrl / ☯
 --  Вкладки: 1.ИГРОК | 2.СОФТ | 3.СЕКРЕТ | 4.DED RAILS | 5.МИР/УТИЛИТЫ
---  UI в gethui()/CoreGui (фикс исчезновения меню)
+--  Фикс: Atmosphere без Enabled
 -- ============================================================
 
 local Players = game:GetService("Players")
@@ -63,11 +63,25 @@ local origLight = {
     FogStart = Lighting.FogStart,
     ClockTime = Lighting.ClockTime,
 }
+
+-- СОХРАНЕНИЕ ЭФФЕКТОВ (Atmosphere отдельно!)
 local origEffects = {}
+local origAtmo = {}
 for _, d in ipairs(Lighting:GetDescendants()) do
-    if d:IsA("Atmosphere") or d:IsA("BlurEffect") or d:IsA("ColorCorrectionEffect")
-        or d:IsA("SunRaysEffect") or d:IsA("DepthOfFieldEffect") then
-        origEffects[d] = d.Enabled
+    if d ~= blur then
+        if d:IsA("BlurEffect") or d:IsA("ColorCorrectionEffect")
+            or d:IsA("SunRaysEffect") or d:IsA("DepthOfFieldEffect") then
+            origEffects[d] = d.Enabled
+        elseif d:IsA("Atmosphere") then
+            origAtmo[d] = {
+                Density = d.Density,
+                Offset = d.Offset,
+                Glare = d.Glare,
+                Haze = d.Haze,
+                Color = d.Color,
+                Decay = d.Decay
+            }
+        end
     end
 end
 
@@ -128,7 +142,7 @@ local function drag(fr, h)
     end)
 end
 
--- ОКНО КЛЮЧА (МОЖНО ВЫЗВАТЬ ПОВТОРНО)
+-- ОКНО КЛЮЧА
 local function showPass()
     if keyOK then return end
     if ps and ps.Parent then return end
@@ -1101,9 +1115,10 @@ RS.Heartbeat:Connect(function()
     end
 end)
 
--- ВИЗУАЛ / КАМЕРА / СЕРВЕР
+-- ВИЗУАЛ / КАМЕРА / СЕРВЕР (ИСПРАВЛЕНО ДЛЯ ATMOSPHERE)
 local function updateEnv()
     local wantEffectsOff = st.fullbright or st.noWeather
+
     for eff, orig in pairs(origEffects) do
         if eff and eff.Parent then
             pcall(function()
@@ -1111,6 +1126,27 @@ local function updateEnv()
             end)
         end
     end
+
+    for atmo, data in pairs(origAtmo) do
+        if atmo and atmo.Parent then
+            pcall(function()
+                if wantEffectsOff then
+                    atmo.Density = 0
+                    atmo.Offset = 0
+                    atmo.Glare = 0
+                    atmo.Haze = 0
+                else
+                    atmo.Density = data.Density
+                    atmo.Offset = data.Offset
+                    atmo.Glare = data.Glare
+                    atmo.Haze = data.Haze
+                    atmo.Color = data.Color
+                    atmo.Decay = data.Decay
+                end
+            end)
+        end
+    end
+
     pcall(function()
         if st.fullbright or st.noWeather then
             Lighting.FogEnd = 100000
@@ -1755,4 +1791,4 @@ else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v9] Загружен | UI в защищённом контейнере | ☯")
+print("[ADMIN_SOFT1 v10] Загружен | Atmosphere fix | ☯")
