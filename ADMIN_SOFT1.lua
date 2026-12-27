@@ -17,12 +17,21 @@ local LP=Players.LocalPlayer
 local PG=LP:WaitForChild("PlayerGui")
 
 local uiParent=PG
+pcall(function()
+    if gethui then uiParent=gethui()
+    elseif syn and syn.protect_gui then uiParent=game:GetService("CoreGui")
+    else
+        local ok,cg=pcall(function() return game:GetService("CoreGui") end)
+        if ok and cg then uiParent=cg end
+    end
+end)
 
-for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui","RainGui","FpsPingGui"}) do
+for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui","RainGui"}) do
     local o=PG:FindFirstChild(n); if o then o:Destroy() end
+    if uiParent and uiParent~=PG then
+        local o2=uiParent:FindFirstChild(n); if o2 then o2:Destroy() end
+    end
 end
-local oldPred=WS:FindFirstChild("SOFT_PREDICT")
-if oldPred then oldPred:Destroy() end
 
 local oldBlur=Lighting:FindFirstChildOfClass("BlurEffect")
 if oldBlur then oldBlur:Destroy() end
@@ -128,7 +137,7 @@ local st={
     espObjs={},dedEspObjs={},savedP={},invisSaved={},
     upH=false,dnH=false,killCd=0,
     fcOrigType=nil,fcOrigSubject=nil,fcCF=nil,
-    menuTrans=0,menuScale=1,controls=nil,dblJumpUsed=false,antiKick=false,
+    menuTrans=0,menuScale=1,controls=nil,dblJumpUsed=false,
 }
 local controls=nil
 
@@ -940,7 +949,6 @@ for i=1,60 do
     flakes[i]={f=f,vy=math.random(50,110)/100,dx=math.random(-15,15)/100}
 end
 RS.RenderStepped:Connect(function(dt)
-    if not snow.Enabled then return end
     for _,s in ipairs(flakes) do
         local p=s.f.Position
         local y=p.Y.Scale+s.vy*dt; local x=p.X.Scale+s.dx*dt
@@ -953,7 +961,7 @@ end)
 mGui=Instance.new("ScreenGui",uiParent)
 mGui.Name="SoftMenu"; mGui.ResetOnSpawn=false
 mGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-mGui.DisplayOrder=500; mGui.Enabled=false
+mGui.DisplayOrder=50; mGui.Enabled=false
 
 flyU=Instance.new("TextButton",mGui)
 flyU.Size=UDim2.new(0,38,0,38); flyU.Position=UDim2.new(1,-86,1,-104)
@@ -1007,17 +1015,8 @@ fBtn.Font=Enum.Font.GothamBold; fBtn.TextSize=20; fBtn.TextColor3=C.TXT
 fBtn.Visible=false; fBtn.Active=true; fBtn.ZIndex=2
 mkCorner(fBtn,9); mkStroke(fBtn); drag(fBtn)
 
-local function openM()
-    mGui.Enabled=true; mFrame.Visible=true; fBtn.Visible=false; isOpen=true
-    if blur then blur.Enabled=true end
-end
-local function closeM()
-    mGui.Enabled=true; mFrame.Visible=false; fBtn.Visible=true; isOpen=false
-    if blur then blur.Enabled=false end
-end
-fBtn.MouseButton1Click:Connect(function()
-    if keyOK then openM() end
-end)
+local function openM() mGui.Enabled=true; mFrame.Visible=true; fBtn.Visible=false; isOpen=true end
+local function closeM() mFrame.Visible=false; fBtn.Visible=true; isOpen=false end
 clBtn.MouseButton1Click:Connect(closeM)
 
 local SW=102
@@ -1095,38 +1094,38 @@ function refreshPlayerList()
     for _,p in ipairs(Players:GetPlayers()) do
         if p~=LP then
             local row=Instance.new("Frame",plPanel)
-            row.Size=UDim2.new(1,-8,0,54); row.Position=UDim2.new(0,0,0,y); y=y+58
+            row.Size=UDim2.new(1,-8,0,32); row.Position=UDim2.new(0,0,0,y); y=y+36
             row.BackgroundColor3=C.CARD; row.BorderSizePixel=0
             mkCorner(row,7); mkStroke(row)
             local nm=Instance.new("TextLabel",row)
-            nm.Size=UDim2.new(1,-8,0,16); nm.Position=UDim2.new(0,6,0,3)
+            nm.Size=UDim2.new(1,-250,1,0); nm.Position=UDim2.new(0,8,0,0)
             nm.BackgroundTransparency=1; nm.Text=p.Name..(p.Team and (" ["..p.Team.Name.."]") or "")
             nm.Font=Enum.Font.GothamBold; nm.TextSize=9; nm.TextColor3=C.TXT
-            nm.TextXAlignment=Enum.TextXAlignment.Left; nm.ZIndex=3
+            nm.TextXAlignment=Enum.TextXAlignment.Left
             local function btn(txt,x,w,cb)
                 local b=Instance.new("TextButton",row)
-                b.Size=UDim2.new(0,w,0,20); b.Position=UDim2.new(0,x,0,29)
+                b.Size=UDim2.new(0,w,0,22); b.Position=UDim2.new(1,-x,0.5,-11)
                 b.BackgroundColor3=C.ACCENT; b.BorderSizePixel=0; b.Text=txt
                 b.Font=Enum.Font.GothamBold; b.TextSize=8; b.TextColor3=C.TXT
-                b.AutoButtonColor=false; mkCorner(b,5); b.ZIndex=3
+                b.AutoButtonColor=false; mkCorner(b,5)
                 b.MouseButton1Click:Connect(cb)
                 return b
             end
-            btn("ТП",4,38,function()
+            btn("ТП",248,44,function()
                 local c=LP.Character; local hr=c and c:FindFirstChild("HumanoidRootPart")
                 if hr and p.Character then
                     pcall(function() p.Character:PivotTo(hr.CFrame*CFrame.new(0,0,-4)) end)
                 end
             end)
-            btn("Зам.",44,38,function() freezePlayer(p) end)
-            btn("Разм.",84,38,function()
+            btn("Заморозить",200,44,function() freezePlayer(p) end)
+            btn("Разморозить",152,44,function()
                 if p.Character then
                     local h=p.Character:FindFirstChildOfClass("Humanoid")
                     if h then pcall(function() h.WalkSpeed=16; h.JumpPower=50 end) end
                 end
             end)
-            btn("След.",124,38,function() watchPlayer(p) end)
-            btn("Кик",164,38,function() pcall(function() p:Kick("Bye") end) end)
+            btn("Следить",104,44,function() watchPlayer(p) end)
+            btn("Кик",56,44,function() pcall(function() p:Kick("Bye") end) end)
         end
     end
     plPanel.CanvasSize=UDim2.new(0,0,0,y+10)
@@ -1519,6 +1518,368 @@ addAction("fast","ТП к поезду","Train/Поезд","ТП",function()
     end
 end)
 -- ============================================================
+-- ADMIN_SOFT1 v26 | Часть 3/3 (настройки, пароль, красота, старт)
+-- ============================================================
+
+-- Кнопка «Назад» для списка игроков
+local plBack=Instance.new("TextButton",mFrame)
+plBack.Size=UDim2.new(0,54,0,20)
+plBack.Position=UDim2.new(0,SW+8,0,36)
+plBack.BackgroundColor3=C.CARD2; plBack.BorderSizePixel=0; plBack.Text="Назад"
+plBack.Font=Enum.Font.GothamBold; plBack.TextSize=9; plBack.TextColor3=C.TXT
+plBack.AutoButtonColor=false; plBack.ZIndex=5; plBack.Visible=false
+mkCorner(plBack,6); mkStroke(plBack)
+plBack.MouseButton1Click:Connect(function()
+    plPanel.Visible=false; plBack.Visible=false
+    contentScroll.Visible=true; contentHeader.Visible=true
+    if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label; applySearch() end
+end)
+plPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+    plBack.Visible=plPanel.Visible
+    if plPanel.Visible then contentHeader.Visible=false; contentScroll.Visible=false end
+end)
+
+-- Пульсация золотой плашки
+task.spawn(function()
+    while true do
+        task.wait(1.0)
+        if pillStroke then
+            Tw:Create(pillStroke,TweenInfo.new(0.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Transparency=0.15}):Play()
+            task.wait(0.7)
+            Tw:Create(pillStroke,TweenInfo.new(0.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Transparency=0.45}):Play()
+        end
+    end
+end)
+
+-- Плавное открытие меню (масштаб)
+mFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+    if mFrame.Visible then
+        if uiscale then
+            uiscale.Scale=0.8
+            Tw:Create(uiscale,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=st.menuScale or 1}):Play()
+        end
+    end
+end)
+
+-- Цветные точки слева от карточек-тумблеров
+local function getToggleFrame(card)
+    for _,ch in ipairs(card:GetChildren()) do
+        if ch:IsA("Frame") and ch.AnchorPoint.X==1 and ch.AnchorPoint.Y==0.5
+            and ch.Size.X.Offset==28 and ch.Size.Y.Offset==14 then
+            return ch
+        end
+    end
+    return nil
+end
+
+for _,c in ipairs(allCards) do
+    if c.card then
+        local tf=getToggleFrame(c.card)
+        if tf then
+            local dot=Instance.new("Frame",c.card)
+            dot.Size=UDim2.new(0,6,0,6)
+            dot.Position=UDim2.new(0,2,0,8)
+            dot.BackgroundColor3=C.SUB
+            dot.BorderSizePixel=0; dot.ZIndex=4
+            mkCorner(dot,3)
+            c.dot=dot
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.4)
+        for _,c in ipairs(allCards) do
+            if c.dot and c.card and c.card.Visible then
+                local tf=getToggleFrame(c.card)
+                if tf then
+                    if tf.BackgroundColor3==C.ACCENT then
+                        c.dot.BackgroundColor3=Color3.fromRGB(90,220,110)
+                    else
+                        c.dot.BackgroundColor3=C.SUB
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ============================================================
+--  ШЕСТЕРЁНКА / НАСТРОЙКИ
+-- ============================================================
+gearPanel=Instance.new("Frame",mFrame)
+gearPanel.Size=UDim2.new(1,-(SW+16),1,-68)
+gearPanel.Position=UDim2.new(0,SW+8,0,60)
+gearPanel.BackgroundTransparency=1; gearPanel.Visible=false; gearPanel.ZIndex=2
+
+local gearTop=Instance.new("Frame",gearPanel)
+gearTop.Size=UDim2.new(1,-8,0,24); gearTop.Position=UDim2.new(0,0,0,0)
+gearTop.BackgroundTransparency=1; gearTop.ZIndex=2
+
+local gHeader=Instance.new("TextLabel",gearTop)
+gHeader.Size=UDim2.new(1,-60,1,0); gHeader.BackgroundTransparency=1; gHeader.Text="⚙ Настройки"
+gHeader.Font=Enum.Font.GothamBold; gHeader.TextSize=11; gHeader.TextColor3=C.GOLD_TXT
+gHeader.TextXAlignment=Enum.TextXAlignment.Left; gHeader.ZIndex=3
+
+local bBack=Instance.new("TextButton",gearTop)
+bBack.Size=UDim2.new(0,54,0,20); bBack.Position=UDim2.new(1,-54,0,2)
+bBack.BackgroundColor3=C.CARD2; bBack.BorderSizePixel=0; bBack.Text="Назад"
+bBack.Font=Enum.Font.GothamBold; bBack.TextSize=9; bBack.TextColor3=C.TXT
+bBack.AutoButtonColor=false; bBack.ZIndex=3; mkCorner(bBack,6)
+bBack.MouseButton1Click:Connect(function()
+    gearPanel.Visible=false; plPanel.Visible=false; plBack.Visible=false
+    contentScroll.Visible=true; contentHeader.Visible=true
+    if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label; applySearch() end
+end)
+
+local gearList=Instance.new("ScrollingFrame",gearPanel)
+gearList.Size=UDim2.new(1,-8,1,-28); gearList.Position=UDim2.new(0,0,0,28)
+gearList.BackgroundTransparency=1; gearList.BorderSizePixel=0
+gearList.ScrollBarThickness=2; gearList.ScrollBarImageColor3=C.GOLD
+gearList.CanvasSize=UDim2.new(0,0,0,0); gearList.ZIndex=2
+
+local gY=0
+local function mkGearToggle(titleTxt,descTxt,init,cb)
+    local card=Instance.new("Frame",gearList)
+    card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
+    card.Position=UDim2.new(0,0,0,gY); gY=gY+36
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
+    mkCorner(card,7); mkStroke(card)
+    local tl=Instance.new("TextLabel",card)
+    tl.Size=UDim2.new(1,-40,0,14); tl.Position=UDim2.new(0,8,0,5)
+    tl.BackgroundTransparency=1; tl.Text=titleTxt
+    tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
+    if descTxt then
+        local dl=Instance.new("TextLabel",card)
+        dl.Size=UDim2.new(1,-40,0,14); dl.Position=UDim2.new(0,8,0,19)
+        dl.BackgroundTransparency=1; dl.Text=descTxt
+        dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
+        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
+    end
+    local tr=Instance.new("Frame",card)
+    tr.Size=UDim2.new(0,28,0,14); tr.AnchorPoint=Vector2.new(1,0.5)
+    tr.Position=UDim2.new(1,-8,0.5,0)
+    tr.BackgroundColor3=init and C.ACCENT or C.OFF; tr.BorderSizePixel=0; tr.ZIndex=2
+    mkCorner(tr,7)
+    local knob=Instance.new("Frame",tr)
+    knob.Size=UDim2.new(0,10,0,10); knob.AnchorPoint=Vector2.new(0,0.5)
+    knob.Position=UDim2.new(0,init and 17 or 2,0.5,0)
+    knob.BackgroundColor3=C.TXT; knob.BorderSizePixel=0; knob.ZIndex=3
+    mkCorner(knob,5)
+    local state=init
+    local btn=Instance.new("TextButton",tr)
+    btn.Size=UDim2.new(1,0,1,0); btn.BackgroundTransparency=1; btn.Text=""; btn.ZIndex=4
+    btn.MouseButton1Click:Connect(function()
+        state=not state
+        tween(tr,0.14,{BackgroundColor3=state and C.ACCENT or C.OFF})
+        tween(knob,0.14,{Position=UDim2.new(0,state and 17 or 2,0.5,0)})
+        cb(state)
+    end)
+end
+local function mkGearBtn(titleTxt,descTxt,btnTxt,cb)
+    local card=Instance.new("Frame",gearList)
+    card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
+    card.Position=UDim2.new(0,0,0,gY); gY=gY+36
+    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
+    mkCorner(card,7); mkStroke(card)
+    local tl=Instance.new("TextLabel",card)
+    tl.Size=UDim2.new(1,-76,0,14); tl.Position=UDim2.new(0,8,0,5)
+    tl.BackgroundTransparency=1; tl.Text=titleTxt
+    tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
+    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
+    if descTxt then
+        local dl=Instance.new("TextLabel",card)
+        dl.Size=UDim2.new(1,-76,0,14); dl.Position=UDim2.new(0,8,0,19)
+        dl.BackgroundTransparency=1; dl.Text=descTxt
+        dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
+        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
+    end
+    local b=Instance.new("TextButton",card)
+    b.Size=UDim2.new(0,60,0,20); b.Position=UDim2.new(1,-66,0.5,-10)
+    b.BackgroundColor3=C.ACCENT; b.BorderSizePixel=0; b.Text=btnTxt
+    b.Font=Enum.Font.GothamBold; b.TextSize=9; b.TextColor3=C.TXT
+    b.AutoButtonColor=false; b.ZIndex=3; mkCorner(b,6)
+    b.MouseButton1Click:Connect(function()
+        tween(b,0.1,{BackgroundColor3=C.CARD2})
+        task.delay(0.15,function() if b and b.Parent then tween(b,0.12,{BackgroundColor3=C.ACCENT}) end end)
+        cb()
+    end)
+end
+
+mkGearToggle("ФПС/Пинг","Окно с FPS и пингом",false,function(v)
+    fpsEnabled=v
+    if v then
+        if not infoB then
+            infoB=Instance.new("Frame",mGui)
+            infoB.Size=UDim2.new(0,135,0,24); infoB.Position=UDim2.new(1,-145,0,10)
+            infoB.BackgroundColor3=C.CARD; infoB.BackgroundTransparency=0.1
+            infoB.BorderSizePixel=0; infoB.Active=true; infoB.ZIndex=15
+            mkCorner(infoB,7); mkStroke(infoB); drag(infoB)
+            local infoL=Instance.new("TextLabel",infoB)
+            infoL.Size=UDim2.new(1,-6,1,-2); infoL.Position=UDim2.new(0,3,0,1)
+            infoL.BackgroundTransparency=1; infoL.Text="FPS: -- | Ping: -- ms"
+            infoL.Font=Enum.Font.GothamBold; infoL.TextSize=11; infoL.TextColor3=C.TXT
+            infoB._label=infoL
+        end
+        infoB.Visible=true
+    elseif infoB then infoB.Visible=false end
+end)
+
+task.spawn(function()
+    while true do
+        task.wait(0.5)
+        if fpsEnabled and infoB and infoB._label then
+            local ok,ping=pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+            infoB._label.Text="FPS: "..math.floor(1/RS.RenderStepped:Wait()).." | Ping: "..(ok and math.floor(ping) or 0).." ms"
+        end
+    end
+end)
+
+mkGearToggle("Антикик","Подмена LP.Kick",false,function(v)
+    if v then pcall(function() LP.Kick=function() end end) end
+end)
+
+mkGearBtn("Прозрачность","0% / 20% / 40% / 60% / 80%","Next",function()
+    local vals={0,0.2,0.4,0.6,0.8}; local nxt=0
+    for _,x in ipairs(vals) do if x>st.menuTrans+0.01 then nxt=x; break end end
+    if st.menuTrans>=0.79 then nxt=0 end
+    st.menuTrans=math.clamp(nxt,0,0.8)
+    mFrame.BackgroundTransparency=st.menuTrans
+    side.BackgroundTransparency=st.menuTrans
+end)
+
+mkGearBtn("Размер меню","80% / 100% / 120%","Next",function()
+    local vals={0.8,1.0,1.2}; local nxt=0.8
+    for _,x in ipairs(vals) do if x>st.menuScale+0.01 then nxt=x; break end end
+    if st.menuScale>=1.19 then nxt=0.8 end
+    st.menuScale=math.clamp(nxt,0.8,1.2)
+    if uiscale then uiscale.Scale=st.menuScale end
+end)
+
+mkGearBtn("Сохранить настройки","Speed, Jump, Fly, FOV, Click, UI","Save",function()
+    local cfg={speed=st.speed,jump=st.jump,flySpd=st.flySpd,fov=st.fov,
+        clickDelay=st.clickDelay,aimFilter=st.aimFilter,menuTrans=st.menuTrans,menuScale=st.menuScale,
+        aimRadius=st.aimRadius,trigRadius=st.trigRadius,aimSmoothVal=st.aimSmoothVal,aimPart=st.aimPart}
+    pcall(function() if writefile then writefile("ADMIN_SOFT1_cfg.json",Http:JSONEncode(cfg)) end end)
+    _G.__adminSoftCfg=cfg
+end)
+
+mkGearBtn("Загрузить настройки","Применить сохранённые","Load",function()
+    local cfg=nil
+    pcall(function() if isfile and isfile("ADMIN_SOFT1_cfg.json") then cfg=Http:JSONDecode(readfile("ADMIN_SOFT1_cfg.json")) end end)
+    if not cfg then cfg=_G.__adminSoftCfg end
+    if cfg and type(cfg)=="table" then
+        if cfg.speed then st.speed=cfg.speed end
+        if cfg.jump then st.jump=cfg.jump end
+        if cfg.flySpd then st.flySpd=cfg.flySpd end
+        if cfg.fov then setFov(cfg.fov) end
+        if cfg.clickDelay then st.clickDelay=cfg.clickDelay end
+        if cfg.aimFilter then st.aimFilter=cfg.aimFilter end
+        if cfg.aimRadius then st.aimRadius=cfg.aimRadius end
+        if cfg.trigRadius then st.trigRadius=cfg.trigRadius end
+        if cfg.aimSmoothVal then st.aimSmoothVal=cfg.aimSmoothVal end
+        if cfg.aimPart then st.aimPart=cfg.aimPart end
+        if cfg.menuTrans then st.menuTrans=cfg.menuTrans; mFrame.BackgroundTransparency=cfg.menuTrans; side.BackgroundTransparency=cfg.menuTrans end
+        if cfg.menuScale then st.menuScale=cfg.menuScale; if uiscale then uiscale.Scale=cfg.menuScale end end
+    end
+end)
+
+gearList.CanvasSize=UDim2.new(0,0,0,gY+10)
+
+themeBtn.MouseButton1Click:Connect(function()
+    gearPanel.Visible=true
+    plPanel.Visible=false; plBack.Visible=false
+    contentScroll.Visible=false; contentHeader.Visible=false
+    gearPanel.Position=UDim2.new(0,SW+18,0,60)
+    tween(gearPanel,0.16,{Position=UDim2.new(0,SW+8,0,60)})
+end)
+
+-- ============================================================
+--  ПАРОЛЬ
+-- ============================================================
+local function showPass()
+    if keyOK or (ps and ps.Parent) then return end
+    blur.Enabled=true
+    ps=Instance.new("ScreenGui",uiParent)
+    ps.Name="PasswordScreen"; ps.ResetOnSpawn=false
+    ps.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+    ps.DisplayOrder=999; ps.IgnoreGuiInset=true
+
+    local pf=Instance.new("Frame",ps)
+    pf.AnchorPoint=Vector2.new(0.5,0.5); pf.Position=UDim2.new(0.5,0,0.5,0)
+    pf.Size=UDim2.new(0,250,0,120); pf.BackgroundColor3=C.BG; pf.BorderSizePixel=0
+    mkCorner(pf,12); mkStroke(pf)
+
+    local tl=Instance.new("TextLabel",pf)
+    tl.Size=UDim2.new(1,0,0,32); tl.BackgroundTransparency=1
+    tl.Text="Введите ключ:"; tl.Font=Enum.Font.GothamBold; tl.TextSize=18; tl.TextColor3=C.TXT
+
+    tb=Instance.new("TextBox",pf)
+    tb.Size=UDim2.new(1,-20,0,32); tb.Position=UDim2.new(0,10,0,40)
+    tb.PlaceholderText="САНТА_123"; tb.Text=""; tb.ClearTextOnFocus=false
+    tb.BackgroundColor3=C.CARD; tb.BorderSizePixel=0; tb.TextColor3=C.TXT
+    tb.Font=Enum.Font.Gotham; tb.TextSize=16
+    mkCorner(tb,8); mkStroke(tb)
+
+    il=Instance.new("TextLabel",pf)
+    il.Size=UDim2.new(1,0,0,24); il.Position=UDim2.new(0,0,1,-26)
+    il.BackgroundTransparency=1; il.Text=""; il.TextColor3=C.RED
+    il.TextSize=12; il.Font=Enum.Font.Gotham
+
+    tb.FocusLost:Connect(function(ep)
+        if not ep then return end
+        if tb.Text:lower()=="санта_123" then
+            keyOK=true; _G.__softKeyOK=true; blur.Enabled=false
+            if ps then ps:Destroy(); ps=nil end
+            openM()
+        else
+            il.Text="Неверный ключ!"; task.wait(1.2)
+            if il then il.Text="" end; if tb then tb.Text="" end
+        end
+    end)
+end
+
+fBtn.MouseButton1Click:Connect(function()
+    if not keyOK then showPass() else openM() end
+end)
+
+searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
+
+-- Респавн
+LP.CharacterAdded:Connect(function(char)
+    char:WaitForChild("HumanoidRootPart",5); task.wait(0.2)
+    if st.noclip then setNoclip(true) end
+    if st.fly then st.flyVel,st.flyForce,st.flyGyro=nil,nil,nil; setFly(true) end
+end)
+
+-- Хоткей
+UIS.InputBegan:Connect(function(i,gp)
+    if gp or not keyOK then return end
+    if i.KeyCode==Enum.KeyCode.RightControl then
+        if isOpen then closeM() else openM() end
+    end
+end)
+
+-- ============================================================
+--  СТАРТ
+-- ============================================================
+fixClouds(false)
+
+activeTab=pPlayer
+selectTab(pPlayer)
+
+if keyOK then
+    blur.Enabled=false
+    if ps then ps:Destroy(); ps=nil end
+    openM()
+else
+    showPass()
+end
+
+print("[ADMIN_SOFT1 v26] Часть 3 OK")
+-- ============================================================
 --  ПАТЧ v25 | ESP-вкладка + Трассеры + Скелет + Бокс + Предикция
 -- ============================================================
 
@@ -1776,6 +2137,7 @@ print("[ADMIN_SOFT1 v25] Патч ESP применён")
 -- ADMIN_SOFT1 v26 | Часть 4/4 (Визуал/Атмосфера + удаление дыма)
 -- ============================================================
 
+-- 1) Удаляем "Дым сзади"
 for i=#allCards,1,-1 do
     local c=allCards[i]
     if c and c.title=="Дым сзади" then
@@ -1787,6 +2149,7 @@ st.smoke=false
 pcall(function() setSmoke(false) end)
 pcall(function() applySearch() end)
 
+-- 2) Состояния
 st.fxSnow=true
 st.fxRain=false
 st.fxFootFire=false
@@ -1823,12 +2186,13 @@ local function addFx(key, obj)
     table.insert(FX[key], obj)
 end
 
-local snowGui=PG:FindFirstChild("SnowGui")
+-- 3) Снег / Дождь
+local snowGui=uiParent:FindFirstChild("SnowGui") or PG:FindFirstChild("SnowGui")
 if snowGui then snowGui.Enabled=true end
 
-local rainGui=PG:FindFirstChild("RainGui")
+local rainGui=uiParent:FindFirstChild("RainGui")
 if not rainGui then
-    rainGui=Instance.new("ScreenGui", PG)
+    rainGui=Instance.new("ScreenGui", uiParent)
     rainGui.Name="RainGui"; rainGui.ResetOnSpawn=false
     rainGui.IgnoreGuiInset=true; rainGui.DisplayOrder=0; rainGui.Enabled=false
 end
@@ -1860,6 +2224,7 @@ RS.RenderStepped:Connect(function(dt)
     end
 end)
 
+-- 4) Следы под ногами
 local function setFootFire(v)
     st.fxFootFire=v; rmFx("footFire"); if not v then return end
     local hrp=getHRP(); if not hrp then return end
@@ -1905,6 +2270,7 @@ local function setFootGlow(v)
     addFx("footGlow",att); addFx("footGlow",e)
 end
 
+-- 5) Частицы вокруг
 local function setSparks(v)
     st.fxSparks=v; rmFx("sparks"); if not v then return end
     local hrp=getHRP(); if not hrp then return end
@@ -1959,6 +2325,7 @@ local function setRainbowParticles(v)
     addFx("rainbowParts",att); addFx("rainbowParts",e)
 end
 
+-- 6) Ауры
 local function setAuraGold(v)
     st.fxAuraGold=v; rmFx("auraGold"); if not v then return end
     local hrp=getHRP(); if not hrp then return end
@@ -2003,6 +2370,7 @@ local function setAuraFire(v)
     addFx("auraFire",att); addFx("auraFire",e)
 end
 
+-- 7) Трейлы
 local function mkTrail(colSeq)
     local hrp=getHRP(); if not hrp then return nil end
     local a0=Instance.new("Attachment",hrp); a0.Position=Vector3.new(0,1.5,0)
@@ -2037,6 +2405,7 @@ local function setTrailColor(v)
     if t then addFx("trailColor",t); addFx("trailColor",a0); addFx("trailColor",a1) end
 end
 
+-- 8) Новая вкладка
 local pVisual=addTab("visual","✨","9. ВИЗУАЛ / АТМОСФЕРА")
 tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
 
@@ -2064,6 +2433,7 @@ addToggle("visual","Ледяной трейл","",st.fxTrailIce,function(v) setT
 addToggle("visual","Радужный трейл","",st.fxTrailRainbow,function(v) setTrailRainbow(v) end)
 addToggle("visual","Цветной трейл","",st.fxTrailColor,function(v) setTrailColor(v) end)
 
+-- Цвет трейла
 local TRAIL_COLORS={
     {name="РОЗОВЫЙ",col=Color3.fromRGB(255,80,200)},
     {name="БЕЛЫЙ",col=Color3.fromRGB(255,255,255)},
@@ -2087,6 +2457,7 @@ addAction("visual","Цвет трейла","Переключить цвет","Р
     if st.fxTrailColor then setTrailColor(true) end
 end)
 
+-- 9) Респавн: пересоздать эффекты
 LP.CharacterAdded:Connect(function(char)
     char:WaitForChild("HumanoidRootPart",5)
     task.wait(0.3)
@@ -2106,307 +2477,3 @@ LP.CharacterAdded:Connect(function(char)
 end)
 
 print("[ADMIN_SOFT1 v26] Визуал/Атмосфера + Дым удалён")
-
--- ============================================================
--- ADMIN_SOFT1 v26 | Часть 3/3 (Пароль, ☯, RightCtrl, ⚙, старт)
--- ============================================================
-local function initPart3()
-    local function startMenu()
-        keyOK=true
-        _G.__softKeyOK=true
-        if _G.ADMIN24 then _G.ADMIN24.keyOK=true end
-        mGui.Enabled=true
-        mFrame.Visible=true
-        fBtn.Visible=false
-        isOpen=true
-        if blur then blur.Enabled=true end
-        selectTab(pPlayer)
-    end
-
-    local function showPassword()
-        if blur then blur.Enabled=true end
-        local psGui=Instance.new("ScreenGui",uiParent)
-        psGui.Name="PasswordScreen"; psGui.ResetOnSpawn=false
-        psGui.IgnoreGuiInset=true; psGui.DisplayOrder=600
-        psGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-
-        local bg=Instance.new("Frame",psGui)
-        bg.Size=UDim2.new(1,0,1,0); bg.BackgroundColor3=Color3.fromRGB(10,12,18)
-        bg.BackgroundTransparency=0.25; bg.BorderSizePixel=0
-
-        local card=Instance.new("Frame",bg)
-        card.AnchorPoint=Vector2.new(0.5,0.5)
-        card.Position=UDim2.new(0.5,0,0.5,0)
-        card.Size=UDim2.new(0,290,0,150)
-        card.BackgroundColor3=C.BG; card.BorderSizePixel=0
-        mkCorner(card,12); mkStroke(card)
-        drag(card)
-
-        local ttl=Instance.new("TextLabel",card)
-        ttl.Size=UDim2.new(1,0,0,28); ttl.Position=UDim2.new(0,0,0,10)
-        ttl.BackgroundTransparency=1; ttl.Text="🔐 ADMIN_SOFT1 v26"
-        ttl.Font=Enum.Font.GothamBold; ttl.TextSize=14; ttl.TextColor3=C.TXT
-
-        local sub=Instance.new("TextLabel",card)
-        sub.Size=UDim2.new(1,-24,0,18); sub.Position=UDim2.new(0,12,0,40)
-        sub.BackgroundTransparency=1; sub.Text="Введите ключ доступа"
-        sub.Font=Enum.Font.Gotham; sub.TextSize=10; sub.TextColor3=C.SUB
-
-        local box=Instance.new("TextBox",card)
-        box.Size=UDim2.new(1,-24,0,30); box.Position=UDim2.new(0,12,0,64)
-        box.BackgroundColor3=C.CARD; box.BorderSizePixel=0; box.PlaceholderText="Ключ..."
-        box.PlaceholderColor3=C.SUB; box.Text=""; box.ClearTextOnFocus=false
-        box.Font=Enum.Font.GothamBold; box.TextSize=12; box.TextColor3=C.TXT
-        mkCorner(box,7); mkStroke(box)
-
-        local err=Instance.new("TextLabel",card)
-        err.Size=UDim2.new(1,-24,0,16); err.Position=UDim2.new(0,12,0,98)
-        err.BackgroundTransparency=1; err.Text=""
-        err.Font=Enum.Font.Gotham; err.TextSize=9; err.TextColor3=C.RED
-
-        local btn=Instance.new("TextButton",card)
-        btn.Size=UDim2.new(0,96,0,26); btn.AnchorPoint=Vector2.new(0.5,0)
-        btn.Position=UDim2.new(0.5,0,0,116)
-        btn.BackgroundColor3=C.ACCENT; btn.BorderSizePixel=0; btn.Text="ВОЙТИ"
-        btn.Font=Enum.Font.GothamBold; btn.TextSize=11; btn.TextColor3=C.TXT
-        btn.AutoButtonColor=false; mkCorner(btn,7)
-
-        local function tryKey()
-            local text=box.Text or ""
-            if text=="САНТА_123" or text=="САНТА_123 " then
-                keyOK=true
-                _G.__softKeyOK=true
-                if _G.ADMIN24 then _G.ADMIN24.keyOK=true end
-                if blur then blur.Enabled=false end
-                psGui:Destroy()
-                startMenu()
-            else
-                err.Text="Неверный ключ!"
-                box.Text=""
-            end
-        end
-        btn.MouseButton1Click:Connect(tryKey)
-        box.FocusLost:Connect(function(enter) if enter then tryKey() end end)
-    end
-
-    -- ФПС / Пинг окно
-    local fpsGui=Instance.new("ScreenGui",uiParent)
-    fpsGui.Name="FpsPingGui"; fpsGui.ResetOnSpawn=false
-    fpsGui.IgnoreGuiInset=true; fpsGui.DisplayOrder=700
-    fpsGui.Enabled=false
-    local fpsFrame=Instance.new("Frame",fpsGui)
-    fpsFrame.Size=UDim2.new(0,150,0,26)
-    fpsFrame.Position=UDim2.new(0,10,0,10)
-    fpsFrame.BackgroundColor3=C.CARD; fpsFrame.BorderSizePixel=0
-    mkCorner(fpsFrame,7); mkStroke(fpsFrame)
-    drag(fpsFrame)
-    local fpsLabel=Instance.new("TextLabel",fpsFrame)
-    fpsLabel.Size=UDim2.new(1,-8,1,0); fpsLabel.Position=UDim2.new(0,4,0,0)
-    fpsLabel.BackgroundTransparency=1; fpsLabel.Text="FPS: -- | Ping: --"
-    fpsLabel.Font=Enum.Font.GothamBold; fpsLabel.TextSize=10; fpsLabel.TextColor3=C.TXT
-    local fpsFrames=0
-    RS.RenderStepped:Connect(function() fpsFrames=fpsFrames+1 end)
-    task.spawn(function()
-        while true do
-            task.wait(0.5)
-            local fps=math.floor(fpsFrames/0.5); fpsFrames=0
-            local ping="--"
-            pcall(function()
-                local item=Stats.Network.ServerStatsItem["Data Ping"]
-                if item then ping=item:GetValueString() end
-            end)
-            fpsLabel.Text=string.format("FPS: %d | Ping: %s", fps, ping)
-        end
-    end)
-
-    -- ⚙ Настройки
-    gearPanel=Instance.new("ScrollingFrame",mFrame)
-    gearPanel.Name="GearPanel"
-    gearPanel.Size=UDim2.new(1,-(SW+16),1,-68)
-    gearPanel.Position=UDim2.new(0,SW+8,0,60)
-    gearPanel.BackgroundTransparency=1; gearPanel.BorderSizePixel=0
-    gearPanel.ScrollBarThickness=2; gearPanel.ScrollBarImageColor3=C.GOLD
-    gearPanel.CanvasSize=UDim2.new(0,0,0,0); gearPanel.ZIndex=2
-    gearPanel.Visible=false
-
-    local gearY=0
-    local function addGearRow(titleTxt, descTxt, btnTxt, cb)
-        local card=Instance.new("Frame",gearPanel)
-        local h=descTxt and 40 or 32
-        card.Size=UDim2.new(1,-8,0,h); card.Position=UDim2.new(0,0,0,gearY); gearY=gearY+36
-        card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
-        mkCorner(card,7); mkStroke(card)
-        local tl=Instance.new("TextLabel",card)
-        tl.Size=UDim2.new(1,-74,0,14); tl.Position=UDim2.new(0,8,0,5)
-        tl.BackgroundTransparency=1; tl.Text=titleTxt
-        tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-        tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
-        if descTxt then
-            local dl=Instance.new("TextLabel",card)
-            dl.Size=UDim2.new(1,-74,0,14); dl.Position=UDim2.new(0,8,0,19)
-            dl.BackgroundTransparency=1; dl.Text=descTxt
-            dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-            dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
-        end
-        local b=Instance.new("TextButton",card)
-        b.Size=UDim2.new(0,58,0,20); b.Position=UDim2.new(1,-64,0.5,-10)
-        b.BackgroundColor3=C.ACCENT; b.BorderSizePixel=0; b.Text=btnTxt
-        b.Font=Enum.Font.GothamBold; b.TextSize=9; b.TextColor3=C.TXT
-        b.AutoButtonColor=false; b.ZIndex=3; mkCorner(b,6)
-        b.MouseButton1Click:Connect(cb)
-        return b
-    end
-    local function addGearToggle(titleTxt, descTxt, init, cb)
-        local card=Instance.new("Frame",gearPanel)
-        local h=descTxt and 40 or 32
-        card.Size=UDim2.new(1,-8,0,h); card.Position=UDim2.new(0,0,0,gearY); gearY=gearY+36
-        card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
-        mkCorner(card,7); mkStroke(card)
-        local tl=Instance.new("TextLabel",card)
-        tl.Size=UDim2.new(1,-40,0,14); tl.Position=UDim2.new(0,8,0,5)
-        tl.BackgroundTransparency=1; tl.Text=titleTxt
-        tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-        tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
-        if descTxt then
-            local dl=Instance.new("TextLabel",card)
-            dl.Size=UDim2.new(1,-40,0,14); dl.Position=UDim2.new(0,8,0,19)
-            dl.BackgroundTransparency=1; dl.Text=descTxt
-            dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-            dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
-        end
-        mkToggle(card, init, cb)
-    end
-    local function addGearInput(titleTxt, initVal, cb)
-        local card=Instance.new("Frame",gearPanel)
-        card.Size=UDim2.new(1,-8,0,32); card.Position=UDim2.new(0,0,0,gearY); gearY=gearY+36
-        card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
-        mkCorner(card,7); mkStroke(card)
-        local tl=Instance.new("TextLabel",card)
-        tl.Size=UDim2.new(1,-70,1,0); tl.Position=UDim2.new(0,8,0,0)
-        tl.BackgroundTransparency=1; tl.Text=titleTxt..": "..tostring(initVal)
-        tl.Font=Enum.Font.GothamBold; tl.TextSize=9; tl.TextColor3=C.TXT
-        tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
-        local box=Instance.new("TextBox",card)
-        box.Size=UDim2.new(0,50,0,20); box.Position=UDim2.new(1,-56,0.5,-10)
-        box.BackgroundColor3=C.CARD2; box.BorderSizePixel=0; box.PlaceholderText="..."
-        box.PlaceholderColor3=C.SUB; box.Text=""; box.ClearTextOnFocus=false
-        box.Font=Enum.Font.GothamBold; box.TextSize=9; box.TextColor3=C.TXT
-        box.ZIndex=3; mkCorner(box,5); mkStroke(box)
-        box.FocusLost:Connect(function()
-            local v=tonumber(box.Text)
-            if v then
-                local res=cb(v)
-                tl.Text=titleTxt..": "..tostring(res~=nil and res or v); box.Text=""
-            end
-        end)
-        return tl
-    end
-
-    st.antiKick=st.antiKick or false
-    local origKick
-    pcall(function() origKick=LP.Kick end)
-    local function setAntiKick(v)
-        st.antiKick=v
-        pcall(function()
-            if v then
-                LP.Kick=function(self, ...)
-                    if st.antiKick then
-                        print("[ADMIN_SOFT1] AntiKick: Kick заблокирован")
-                        return
-                    end
-                    if origKick then return origKick(self, ...) end
-                end
-            else
-                if origKick then LP.Kick=origKick end
-            end
-        end)
-    end
-
-    local function collectCfg()
-        return {
-            speed=st.speed, jump=st.jump, flySpd=st.flySpd, fov=st.fov,
-            aimRadius=st.aimRadius, trigRadius=st.trigRadius,
-            aimSmoothVal=st.aimSmoothVal, clickDelay=st.clickDelay,
-            aimFilter=st.aimFilter, aimPart=st.aimPart,
-            aimSmooth=st.aimSmooth, menuTrans=st.menuTrans, menuScale=st.menuScale,
-        }
-    end
-    local function saveCfg()
-        local data=collectCfg()
-        _G.__ADMIN_SOFT_CFG=data
-        pcall(function()
-            if writefile then
-                writefile("ADMIN_SOFT1_cfg.json", Http:JSONEncode(data))
-            end
-        end)
-        print("[ADMIN_SOFT1] Настройки сохранены")
-    end
-    local function loadCfg()
-        local data=nil
-        pcall(function()
-            if readfile and isfile and isfile("ADMIN_SOFT1_cfg.json") then
-                data=Http:JSONDecode(readfile("ADMIN_SOFT1_cfg.json"))
-            end
-        end)
-        if not data then data=_G.__ADMIN_SOFT_CFG end
-        if type(data)~="table" then print("[ADMIN_SOFT1] Нет сохранённых настроек"); return end
-        for k,v in pairs(data) do
-            if st[k]~=nil then st[k]=v end
-        end
-        if st.menuTrans then
-            mFrame.BackgroundTransparency=st.menuTrans
-            if side then side.BackgroundTransparency=st.menuTrans end
-        end
-        if st.menuScale and uiscale then uiscale.Scale=st.menuScale end
-        print("[ADMIN_SOFT1] Настройки загружены")
-    end
-
-    addGearToggle("ФПС / Пинг окно","Перетаскиваемое окно",false,function(v)
-        fpsGui.Enabled=v
-    end)
-    addGearToggle("Антикик","Подмена Player.Kick",st.antiKick,function(v) setAntiKick(v) end)
-    addGearInput("Прозрачность (0-80)",math.floor((st.menuTrans or 0)*100),function(v)
-        local val=math.clamp(v,0,80)/100
-        st.menuTrans=val
-        mFrame.BackgroundTransparency=val
-        if side then side.BackgroundTransparency=val end
-        return math.floor(val*100)
-    end)
-    addGearInput("Размер (80-120)",math.floor((st.menuScale or 1)*100),function(v)
-        local val=math.clamp(v,80,120)/100
-        st.menuScale=val
-        if uiscale then uiscale.Scale=val end
-        return math.floor(val*100)
-    end)
-    addGearRow("Сохранить настройки","В файл/память","SAVE",saveCfg)
-    addGearRow("Загрузить настройки","Из файла/памяти","LOAD",loadCfg)
-    gearPanel.CanvasSize=UDim2.new(0,0,0,gearY+10)
-
-    themeBtn.MouseButton1Click:Connect(function()
-        if not gearPanel then return end
-        gearPanel.Visible=not gearPanel.Visible
-        if gearPanel.Visible then
-            contentScroll.Visible=false
-            contentHeader.Visible=false
-            plPanel.Visible=false
-        else
-            contentScroll.Visible=true
-            contentHeader.Visible=true
-        end
-    end)
-
-    UIS.InputBegan:Connect(function(input, gp)
-        if gp then return end
-        if input.KeyCode==Enum.KeyCode.RightControl then
-            if not keyOK then return end
-            if isOpen then closeM() else openM() end
-        end
-    end)
-
-    if keyOK then
-        startMenu()
-    else
-        showPassword()
-    end
-end
-initPart3()
