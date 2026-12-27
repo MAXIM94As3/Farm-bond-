@@ -1,5 +1,5 @@
 -- ============================================================
--- ADMIN_SOFT1 v23 | Часть 1/2 (логика)
+-- ADMIN_SOFT1 v24 | Часть 1/3 (логика)
 -- Ключ: САНТА_123 | ☯ | RightCtrl
 -- ============================================================
 local Players=game:GetService("Players")
@@ -26,7 +26,7 @@ pcall(function()
     end
 end)
 
-for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui"}) do
+for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui"}) do
     local o=PG:FindFirstChild(n); if o then o:Destroy() end
     if uiParent and uiParent~=PG then
         local o2=uiParent:FindFirstChild(n); if o2 then o2:Destroy() end
@@ -112,8 +112,9 @@ local function drag(fr,h)
     end)
 end
 
--- forward-declared UI (создаются в части 2)
-local mGui,mFrame,fBtn,infoB,ps,tb,il,flyU,flyD,gearPanel,activePill,searchBox,contentScroll,contentHeader,aimLineGui,aimLine,fovGui,fovFrame
+-- forward UI (создаются в части 3)
+local mGui,mFrame,fBtn,infoB,ps,tb,il,flyU,flyD,gearPanel,activePill,searchBox,contentScroll,contentHeader
+local aimLineGui,aimLine,fovGui,fovFrame,plPanel
 local tabs={}
 local activeTab=nil
 local allCards={}
@@ -129,14 +130,15 @@ local st={
     ammo=false,noRecoil=false,rapidFire=false,
     dedAim=false,dedTrig=false,dedEspGold=false,dedEspSilver=false,dedEspBonds=false,dedEspEnt=false,
     fullbright=false,noWeather=false,freecam=false,unlockCam=false,antiAfk=false,autoClick=false,
-    autoHeal=false,doubleJump=false,aimLineOn=false,fovCircle=false,
+    autoHeal=false,doubleJump=false,aimLineOn=false,fovCircle=false,hideWeaponFx=false,
     aimFilter="all",clickDelay=100,speed=16,jump=50,flySpd=65,fov=70,
+    aimRadius=500,trigRadius=300,aimSmoothVal=0.18,aimPart="head",
+    statsTime=tick(),killCount=0,
     flyVel=nil,flyForce=nil,flyGyro=nil,noclipConn=nil,smokeEmit=nil,
     espObjs={},dedEspObjs={},savedP={},invisSaved={},
     upH=false,dnH=false,killCd=0,
     fcOrigType=nil,fcOrigSubject=nil,fcCF=nil,
-    menuTrans=0,menuScale=1,controls=nil,
-    dblJumpUsed=false,
+    menuTrans=0,menuScale=1,controls=nil,dblJumpUsed=false,
 }
 local controls=nil
 
@@ -229,6 +231,21 @@ local function setFpsBoost(s)
     end
 end
 
+local function setHideWeaponFx(s)
+    for _,d in ipairs(WS:GetDescendants()) do
+        if d:IsA("ParticleEmitter") or d:IsA("Beam") or d:IsA("Trail") then
+            if LP.Character and d:IsDescendantOf(LP.Character) then
+                pcall(function() d.Enabled = not s end)
+            end
+        end
+        if d:IsA("PointLight") or d:IsA("SpotLight") then
+            if d.Parent and LP.Character and d.Parent:IsDescendantOf(LP.Character) then
+                pcall(function() d.Enabled = not s end)
+            end
+        end
+    end
+end
+
 local function setFly(s)
     local c=LP.Character; if not c then return end
     local rp=c:FindFirstChild("HumanoidRootPart"); local h=c:FindFirstChildOfClass("Humanoid")
@@ -308,7 +325,14 @@ local function aimName(f)
     else return "ВСЕ" end
 end
 
--- getTarget с опцией проверки видимости
+local function pickPart(char)
+    if st.aimPart=="body" then
+        return char:FindFirstChild("UpperTorso") or char:FindFirstChild("Torso") or char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head")
+    else
+        return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+    end
+end
+
 local function getTarget(maxD, needVisible)
     local cam=WS.CurrentCamera; if not cam then return nil end
     local org=cam.CFrame.Position; local lk=cam.CFrame.LookVector
@@ -334,7 +358,7 @@ local function getTarget(maxD, needVisible)
     if st.aimFilter=="all" or st.aimFilter=="players" then
         for _,p in ipairs(Players:GetPlayers()) do
             if p~=LP and p.Character and not (LP.Team and p.Team and p.Team==LP.Team) then
-                check(p.Character:FindFirstChild("Head") or p.Character:FindFirstChild("HumanoidRootPart"))
+                check(pickPart(p.Character))
             end
         end
     end
@@ -495,7 +519,6 @@ local function copyJob()
     if not ok then print("[ADMIN_SOFT1] JobId: "..text) end
 end
 
--- Секрет: ТП всех в точку прицела
 local function tpAllToCursor()
     local cam=WS.CurrentCamera; if not cam then return end
     local ray=cam:ViewportPointToRay(cam.ViewportSize.X/2,cam.ViewportSize.Y/2)
@@ -512,7 +535,6 @@ local function tpAllToCursor()
     end
 end
 
--- Секрет: заморозка (локально) / слежка
 local function freezePlayer(p)
     if not p or not p.Character then return end
     local h=p.Character:FindFirstChildOfClass("Humanoid")
@@ -533,7 +555,6 @@ task.spawn(function()
             local c=LP.Character; local h=c and c:FindFirstChildOfClass("Humanoid")
             if h and h.Health/h.MaxHealth<0.35 then
                 local bp=LP:FindFirstChildOfClass("Backpack")
-                local tool=c and c:FindFirstChildOfClass("Tool")
                 if bp then
                     for _,t in ipairs(bp:GetChildren()) do
                         if t:IsA("Tool") and hasAny(t.Name,{"аптеч","heal","med","bandag","бинт","ед","food"}) then
@@ -559,43 +580,12 @@ UIS.JumpRequest:Connect(function()
         end
     end
 end)
-
--- Сброс двойного прыжка при приземлении
 RS.Heartbeat:Connect(function()
     if st.doubleJump then
         local c=LP.Character; local h=c and c:FindFirstChildOfClass("Humanoid")
         if h and h:GetState()==Enum.HumanoidStateType.Landed then st.dblJumpUsed=false end
     end
 end)
-
--- AIM-линия (обновление в цикле)
-local function updateAimLine()
-    if not st.aimLineOn or not aimLine then return end
-    local cam=WS.CurrentCamera
-    if not cam then aimLine.Visible=false; return end
-    local t=getTarget(500)
-    if not t then aimLine.Visible=false; return end
-    local pos,onScreen=cam:WorldToViewportPoint(t.Position)
-    if not onScreen then aimLine.Visible=false; return end
-    local cx,cy=cam.ViewportSize.X/2,cam.ViewportSize.Y/2
-    local dx=pos.X-cx; local dy=pos.Y-cy
-    local len=math.sqrt(dx*dx+dy*dy)
-    local ang=math.deg(math.atan2(dy,dx))
-    aimLine.Position=UDim2.new(0,cx,0,cy)
-    aimLine.Size=UDim2.new(0,len,0,2)
-    aimLine.Rotation=ang
-    aimLine.Visible=true
-end
-
--- FOV-круг (обновление в цикле)
-local function updateFovCircle()
-    if not st.fovCircle or not fovFrame then return end
-    local cam=WS.CurrentCamera
-    if cam then
-        local size=math.clamp(math.floor(300*70/math.max(cam.FieldOfView,70)),120,600)
-        fovFrame.Size=UDim2.new(0,size,0,size)
-    end
-end
 
 -- ЦИКЛЫ
 task.spawn(function()
@@ -650,16 +640,15 @@ RS.Heartbeat:Connect(function()
     if cam and cam.FieldOfView~=st.fov then cam.FieldOfView=st.fov end
 end)
 
--- Аим бот + Ded-аим + AimLine + FovCircle
 RS.RenderStepped:Connect(function(dt)
     if st.aim then
-        local t=getTarget(500)
+        local t=getTarget(st.aimRadius or 500)
         if t then
             local cam=WS.CurrentCamera
             if cam then
                 local targetCF=CFrame.lookAt(cam.CFrame.Position,t.Position)
                 if st.aimSmooth then
-                    cam.CFrame=cam.CFrame:Lerp(targetCF,0.18)
+                    cam.CFrame=cam.CFrame:Lerp(targetCF, st.aimSmoothVal or 0.18)
                 else
                     cam.CFrame=targetCF
                 end
@@ -674,15 +663,47 @@ RS.RenderStepped:Connect(function(dt)
             if part and part:IsA("BasePart") and WS.CurrentCamera then
                 local targetCF=CFrame.lookAt(WS.CurrentCamera.CFrame.Position,part.Position)
                 if st.aimSmooth then
-                    WS.CurrentCamera.CFrame=WS.CurrentCamera.CFrame:Lerp(targetCF,0.18)
+                    WS.CurrentCamera.CFrame=WS.CurrentCamera.CFrame:Lerp(targetCF, st.aimSmoothVal or 0.18)
                 else
                     WS.CurrentCamera.CFrame=targetCF
                 end
             end
         end
     end
-    updateAimLine()
-    updateFovCircle()
+    if st.aimLineOn and aimLine then
+        local cam=WS.CurrentCamera
+        if cam then
+            local t=getTarget(st.aimRadius or 500)
+            if t then
+                local pos,onScreen=cam:WorldToViewportPoint(t.Position)
+                if onScreen then
+                    local cx,cy=cam.ViewportSize.X/2,cam.ViewportSize.Y/2
+                    local dx=pos.X-cx; local dy=pos.Y-cy
+                    local len=math.sqrt(dx*dx+dy*dy)
+                    local ang=math.deg(math.atan2(dy,dx))
+                    aimLine.Position=UDim2.new(0,cx,0,cy)
+                    aimLine.Size=UDim2.new(0,len,0,2)
+                    aimLine.Rotation=ang
+                    aimLine.Visible=true
+                else
+                    aimLine.Visible=false
+                end
+            else
+                aimLine.Visible=false
+            end
+        else
+            aimLine.Visible=false
+        end
+    elseif aimLine then
+        aimLine.Visible=false
+    end
+    if st.fovCircle and fovFrame then
+        local cam=WS.CurrentCamera
+        if cam then
+            local size=math.clamp(math.floor(300*70/math.max(cam.FieldOfView,70)),120,600)
+            fovFrame.Size=UDim2.new(0,size,0,size)
+        end
+    end
     if st.freecam then
         local cam=WS.CurrentCamera; if not cam or not st.fcCF then return end
         local mv=Vector3.new(0,0,0)
@@ -718,10 +739,9 @@ UIS.InputChanged:Connect(function(i)
 end)
 UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.Touch then fcTouchLast=nil end end)
 
--- Триггер (только при видимой цели)
 RS.Heartbeat:Connect(function()
     if st.trig then
-        local t=getTarget(300, true)
+        local t=getTarget(st.trigRadius or 300, true)
         if t then local c=LP.Character; local tl=c and c:FindFirstChildOfClass("Tool"); if tl then pcall(function() tl:Activate() end) end end
     end
     if st.dedTrig then
@@ -733,7 +753,6 @@ end)
 task.spawn(function() while true do task.wait(1); if st.esp then updESP() end end end)
 task.spawn(function() while true do task.wait(1); if st.dedEspGold or st.dedEspSilver or st.dedEspBonds or st.dedEspEnt then updDedESP() end end end)
 
--- Скорострельность + без отдачи (улучшено)
 task.spawn(function()
     while true do
         task.wait(0.05)
@@ -764,7 +783,6 @@ task.spawn(function()
     end
 end)
 
--- Беск. патроны (улучшено)
 task.spawn(function()
     while true do
         task.wait(0.1)
@@ -850,26 +868,56 @@ task.spawn(function()
     end
 end)
 
--- ссылки для UI (часть 2)
-_G.ADMIN23={
-    st=st, C=C, LP=LP, Players=Players, WS=WS, UIS=UIS, RS=RS, Lighting=Lighting, Stats=Stats,
-    setNoclip=setNoclip, setInvis=setInvis, setSmoke=setSmoke, setFly=setFly, setFpsBoost=setFpsBoost,
-    setCross=setCross, updESP=updESP, updDedESP=updDedESP,
-    updateEnv=updateEnv, setFreecam=setFreecam, setUnlockCam=setUnlockCam, setFov=setFov,
+-- Хук на убийства для статистики
+local function hookChar(char)
+    if not char then return end
+    local h=char:FindFirstChildOfClass("Humanoid")
+    if h and not h:GetAttribute("SOFT24_KILL") then
+        h:SetAttribute("SOFT24_KILL", true)
+        h.Died:Connect(function()
+            if LP.Character and char~=LP.Character then
+                st.killCount=(st.killCount or 0)+1
+            end
+        end)
+    end
+end
+for _,p in ipairs(Players:GetPlayers()) do
+    if p~=LP then
+        if p.Character then hookChar(p.Character) end
+        p.CharacterAdded:Connect(hookChar)
+    end
+end
+Players.PlayerAdded:Connect(function(p)
+    if p~=LP then p.CharacterAdded:Connect(hookChar) end
+end)
+task.spawn(function()
+    while true do
+        task.wait(2)
+        for _,d in ipairs(WS:GetDescendants()) do
+            if d:IsA("Model") and d~=LP.Character and d:FindFirstChildOfClass("Humanoid") and not Players:GetPlayerFromCharacter(d) then
+                hookChar(d)
+            end
+        end
+    end
+end)
+
+-- таблица для UI (часть 2 и 3)
+_G.ADMIN24={
+    Players=Players, LP=LP, WS=WS, UIS=UIS, RS=RS, Stats=Stats, Lighting=Lighting,
+    C=C, st=st, uiParent=uiParent, blur=blur, keyOK=keyOK,
+    hasAny=hasAny, isAllyPlayer=isAllyPlayer, aimName=aimName,
+    mkCorner=mkCorner, mkStroke=mkStroke, tween=tween, drag=drag,
+    setNoclip=setNoclip, setInvis=setInvis, setSmoke=setSmoke, setFpsBoost=setFpsBoost,
+    setHideWeaponFx=setHideWeaponFx, setFly=setFly, setCross=setCross,
+    updESP=updESP, updDedESP=updDedESP, updateEnv=updateEnv,
+    setFreecam=setFreecam, setUnlockCam=setUnlockCam, setFov=setFov,
     rejoin=rejoin, serverHop=serverHop, copyJob=copyJob,
     tpAllToCursor=tpAllToCursor, freezePlayer=freezePlayer, watchPlayer=watchPlayer,
-    isAllyPlayer=isAllyPlayer, aimName=aimName, hasAny=hasAny,
-    mkCorner=mkCorner, mkStroke=mkStroke, tween=tween, drag=drag,
-    uiParent=uiParent, keyOK=keyOK, blur=blur, fixClouds=fixClouds,
+    fixClouds=fixClouds, Http=Http,
 }
 -- ============================================================
--- ADMIN_SOFT1 v23 | Часть 2/2 (UI, карточки, список игроков)
+-- ADMIN_SOFT1 v24 | Часть 2/3 (UI + вкладки + карточки)
 -- ============================================================
-local A=_G.ADMIN23
-local P=A.Players; local LP=A.LP; local WS=A.WS; local UIS=A.UIS; local RS=A.RS
-local C=A.C; local st=A.st; local uiParent=A.uiParent
-local mkCorner=A.mkCorner; local mkStroke=A.mkStroke; local tween=A.tween; local drag=A.drag
-local hasAny=A.hasAny; local isAllyPlayer=A.isAllyPlayer
 
 -- AIM LINE
 aimLineGui=Instance.new("ScreenGui",uiParent)
@@ -1041,7 +1089,7 @@ contentScroll.ScrollBarThickness=2; contentScroll.ScrollBarImageColor3=C.GOLD
 contentScroll.CanvasSize=UDim2.new(0,0,0,0); contentScroll.ZIndex=2
 
 -- PLAYER LIST PANEL
-local plPanel=Instance.new("ScrollingFrame",mFrame)
+plPanel=Instance.new("ScrollingFrame",mFrame)
 plPanel.Size=UDim2.new(1,-(SW+16),1,-68)
 plPanel.Position=UDim2.new(0,SW+8,0,60)
 plPanel.BackgroundTransparency=1; plPanel.BorderSizePixel=0
@@ -1049,19 +1097,19 @@ plPanel.ScrollBarThickness=2; plPanel.ScrollBarImageColor3=C.GOLD
 plPanel.CanvasSize=UDim2.new(0,0,0,0); plPanel.ZIndex=2
 plPanel.Visible=false
 
-local function refreshPlayerList()
+function refreshPlayerList()
     for _,c in ipairs(plPanel:GetChildren()) do
         if c:IsA("Frame") then c:Destroy() end
     end
     local y=0
-    for _,p in ipairs(P:GetPlayers()) do
+    for _,p in ipairs(Players:GetPlayers()) do
         if p~=LP then
             local row=Instance.new("Frame",plPanel)
             row.Size=UDim2.new(1,-8,0,32); row.Position=UDim2.new(0,0,0,y); y=y+36
             row.BackgroundColor3=C.CARD; row.BorderSizePixel=0
             mkCorner(row,7); mkStroke(row)
             local nm=Instance.new("TextLabel",row)
-            nm.Size=UDim2.new(1,-150,1,0); nm.Position=UDim2.new(0,8,0,0)
+            nm.Size=UDim2.new(1,-250,1,0); nm.Position=UDim2.new(0,8,0,0)
             nm.BackgroundTransparency=1; nm.Text=p.Name..(p.Team and (" ["..p.Team.Name.."]") or "")
             nm.Font=Enum.Font.GothamBold; nm.TextSize=9; nm.TextColor3=C.TXT
             nm.TextXAlignment=Enum.TextXAlignment.Left
@@ -1074,14 +1122,21 @@ local function refreshPlayerList()
                 b.MouseButton1Click:Connect(cb)
                 return b
             end
-            btn("ТП",148,44,function()
+            btn("ТП",248,44,function()
                 local c=LP.Character; local hr=c and c:FindFirstChild("HumanoidRootPart")
                 if hr and p.Character then
                     pcall(function() p.Character:PivotTo(hr.CFrame*CFrame.new(0,0,-4)) end)
                 end
             end)
-            btn("Заморозить",100,44,function() A.freezePlayer(p) end)
-            btn("Следить",52,44,function() A.watchPlayer(p) end)
+            btn("Заморозить",200,44,function() freezePlayer(p) end)
+            btn("Разморозить",152,44,function()
+                if p.Character then
+                    local h=p.Character:FindFirstChildOfClass("Humanoid")
+                    if h then pcall(function() h.WalkSpeed=16; h.JumpPower=50 end) end
+                end
+            end)
+            btn("Следить",104,44,function() watchPlayer(p) end)
+            btn("Кик",56,44,function() pcall(function() p:Kick("Bye") end) end)
         end
     end
     plPanel.CanvasSize=UDim2.new(0,0,0,y+10)
@@ -1259,15 +1314,17 @@ local pSoft=addTab("soft","🎯","2. СОФТ")
 local pSecret=addTab("secret","😈","3. СЕКРЕТ")
 local pDed=addTab("ded","🚂","4. DED RAILS")
 local pWorld=addTab("world","🌍","5. МИР / УТИЛ.")
+local pStats=addTab("stats","📊","6. СТАТИСТИКА")
+local pFast=addTab("fast","⚡","7. БЫСТРЫЕ ДЕЙСТВИЯ")
 tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
 
 -- 1. ИГРОК
 addToggle("player","Бессмертие","Health=MaxHealth",st.god,function(v) st.god=v end)
-addToggle("player","Ноуклип","Проход сквозь объекты",st.noclip,function(v) A.setNoclip(v) end)
-addToggle("player","Полёт","Джойстик + ⬆/⬇",st.fly,function(v) A.setFly(v) end)
-addToggle("player","Невидимость","Прозрачность частей",st.invis,function(v) A.setInvis(v) end)
-addToggle("player","Дым сзади","Дым из зада",st.smoke,function(v) A.setSmoke(v) end)
-addToggle("player","Буст ФПС","Отключить частицы",st.fps,function(v) A.setFpsBoost(v) end)
+addToggle("player","Ноуклип","Проход сквозь объекты",st.noclip,function(v) setNoclip(v) end)
+addToggle("player","Полёт","Джойстик + ⬆/⬇",st.fly,function(v) setFly(v) end)
+addToggle("player","Невидимость","Прозрачность частей",st.invis,function(v) setInvis(v) end)
+addToggle("player","Дым сзади","Дым из зада",st.smoke,function(v) setSmoke(v) end)
+addToggle("player","Буст ФПС","Отключить частицы",st.fps,function(v) setFpsBoost(v) end)
 addToggle("player","Авто-хил","Лечение при HP<35%",st.autoHeal,function(v) st.autoHeal=v end)
 addToggle("player","Двойной прыжок","2-й прыжок в воздухе",st.doubleJump,function(v) st.doubleJump=v end)
 addInput("player","Скорость",16,function(v) st.speed=math.clamp(math.floor(v),12,500); return st.speed end)
@@ -1275,14 +1332,23 @@ addInput("player","Прыжок",50,function(v) st.jump=math.clamp(math.floor(v)
 addInput("player","Скор. полёта",65,function(v) st.flySpd=math.clamp(math.floor(v),20,200); return st.flySpd end)
 
 -- 2. СОФТ
-addToggle("soft","Крестный прицел","4 линии",st.cross,function(v) A.setCross(v) end)
-addToggle("soft","Аим бот","500 studs",st.aim,function(v) st.aim=v end)
+addToggle("soft","Крестный прицел","4 линии",st.cross,function(v) setCross(v) end)
+addToggle("soft","Аим бот","Аим по выбранной части",st.aim,function(v) st.aim=v end)
 addAction("soft","Аим режим","Плавный / Резкий","РЕЗКИЙ",function()
     st.aimSmooth=not st.aimSmooth
     for _,c in ipairs(allCards) do
         if c.title=="Аим режим" then
             local b=c.card:FindFirstChildOfClass("TextButton")
             if b then b.Text=st.aimSmooth and "ПЛАВНЫЙ" or "РЕЗКИЙ" end
+        end
+    end
+end)
+addAction("soft","Часть аима","ГОЛОВА / КОРПУС","ГОЛОВА",function()
+    st.aimPart=(st.aimPart=="head") and "body" or "head"
+    for _,c in ipairs(allCards) do
+        if c.title=="Часть аима" then
+            local b=c.card:FindFirstChildOfClass("TextButton")
+            if b then b.Text=st.aimPart=="head" and "ГОЛОВА" or "КОРПУС" end
         end
     end
 end)
@@ -1293,18 +1359,21 @@ addAction("soft","Фильтр аимбота","ВСЕ / ИГРОКИ / СУЩН
     for _,c in ipairs(allCards) do
         if c.title=="Фильтр аимбота" then
             local b=c.card:FindFirstChildOfClass("TextButton")
-            if b then b.Text=A.aimName(st.aimFilter) end
+            if b then b.Text=aimName(st.aimFilter) end
         end
     end
 end)
-addToggle("soft","Линия до цели","Показывает линию к цели",st.aimLineOn,function(v) st.aimLineOn=v; aimLine.Visible=false end)
-addToggle("soft","FOV-круг","Визуальный радиус аимбота",st.fovCircle,function(v) st.fovCircle=v; fovFrame.Visible=v end)
-addToggle("soft","Триггер бот","Стреляет когда видит цель",st.trig,function(v) st.trig=v end)
-addToggle("soft","ESP (белая обводка)","Подсветка игроков",st.esp,function(v) st.esp=v; A.updESP() end)
+addInput("soft","Радиус аима",500,function(v) st.aimRadius=math.clamp(math.floor(v),100,1000); return st.aimRadius end)
+addInput("soft","Радиус триггера",300,function(v) st.trigRadius=math.clamp(math.floor(v),100,1000); return st.trigRadius end)
+addInput("soft","Плавность (1-100)",18,function(v) st.aimSmoothVal=math.clamp(v/100,0.05,1); return math.floor(st.aimSmoothVal*100) end)
+addToggle("soft","Линия до цели","Линия от центра к цели",st.aimLineOn,function(v) st.aimLineOn=v; aimLine.Visible=false end)
+addToggle("soft","FOV-круг","Визуальный радиус",st.fovCircle,function(v) st.fovCircle=v; fovFrame.Visible=v end)
+addToggle("soft","Триггер бот","Стреляет когда видит",st.trig,function(v) st.trig=v end)
+addToggle("soft","ESP (белая обводка)","Подсветка игроков",st.esp,function(v) st.esp=v; updESP() end)
 addToggle("soft","Беск. патроны","9999 в ammo/clip/mag",st.ammo,function(v) st.ammo=v end)
-addToggle("soft","Без отдачи/разброса","Recoil/Spread = 0",st.noRecoil,function(v) st.noRecoil=v end)
-addToggle("soft","Скорострельность","FireRate = 0.01",st.rapidFire,function(v) st.rapidFire=v end)
-addToggle("soft","ФАРМ KILL (игроки-враги)","ТП к врагу и убийство",st.farmKill,function(v) st.farmKill=v end)
+addToggle("soft","Без отдачи/разброса","Recoil/Spread=0",st.noRecoil,function(v) st.noRecoil=v end)
+addToggle("soft","Скорострельность","FireRate=0.01",st.rapidFire,function(v) st.rapidFire=v end)
+addToggle("soft","ФАРМ KILL (игроки-враги)","ТП к врагу и убить",st.farmKill,function(v) st.farmKill=v end)
 
 -- 3. СЕКРЕТ
 local function tpCursor()
@@ -1322,34 +1391,34 @@ local function tpCursor()
         end
     end
 end
-addAction("secret","ТП по прицелу","Клик -> телепорт",  "ТП",tpCursor)
-addAction("secret","ТП всех в точку прицела","Все враги летят в центр экрана","ТП",function() A.tpAllToCursor() end)
+addAction("secret","ТП по прицелу","Клик -> телепорт","ТП",tpCursor)
+addAction("secret","ТП всех в точку прицела","Все враги летят в центр экрана","ТП",function() tpAllToCursor() end)
 addAction("secret","Всех ко мне","Стягивает врагов к тебе","ТП",function()
     local c=LP.Character; local hrp=c and c:FindFirstChild("HumanoidRootPart")
     if not hrp then return end
-    for _,p in ipairs(P:GetPlayers()) do
+    for _,p in ipairs(Players:GetPlayers()) do
         if not isAllyPlayer(p) and p.Character then
             pcall(function() p.Character:PivotTo(hrp.CFrame*CFrame.new(math.random(-4,4),0,math.random(-4,4))) end)
         end
     end
 end)
-addAction("secret","Убить всех врагов","Health = 0","Убить",function()
-    for _,p in ipairs(P:GetPlayers()) do
+addAction("secret","Убить всех врагов","Health=0","Убить",function()
+    for _,p in ipairs(Players:GetPlayers()) do
         if not isAllyPlayer(p) and p.Character then
             local h=p.Character:FindFirstChildOfClass("Humanoid")
             if h then pcall(function() h.Health=0 end) end
         end
     end
 end)
-addAction("secret","Замедлить всех до 5","WalkSpeed = 5","Замед.",function()
-    for _,p in ipairs(P:GetPlayers()) do
+addAction("secret","Замедлить всех до 5","WalkSpeed=5","Замед.",function()
+    for _,p in ipairs(Players:GetPlayers()) do
         if not isAllyPlayer(p) and p.Character then
             local h=p.Character:FindFirstChildOfClass("Humanoid")
             if h then pcall(function() h.WalkSpeed=5 end) end
         end
     end
 end)
-addAction("secret","Список игроков","ТП / Заморозка / Слежка","Открыть",function()
+addAction("secret","Список игроков","ТП / Заморозка / Кик / Слежка","Открыть",function()
     contentScroll.Visible=false
     contentHeader.Visible=false
     plPanel.Visible=true
@@ -1360,7 +1429,7 @@ addAction("secret","Выйти с сервера","Kick","Выйти",function()
 -- 4. DED RAILS
 addToggle("ded","Аим бот (сущности, 500)","Оборотень, зомби, вампир",st.dedAim,function(v) st.dedAim=v end)
 addToggle("ded","Триггер бот (сущности, 500)","Авто-выстрел",st.dedTrig,function(v) st.dedTrig=v end)
-addToggle("ded","Ноуклип (DED)","Синхрон",st.noclip,function(v) A.setNoclip(v) end)
+addToggle("ded","Ноуклип (DED)","Синхрон",st.noclip,function(v) setNoclip(v) end)
 addAction("ded","ТП к поезду","Train/Locomotive/Поезд","ТП",function()
     local words={"train","locomotive","поезд","вагон","engine","rail"}
     for _,d in ipairs(WS:GetDescendants()) do
@@ -1377,25 +1446,180 @@ addAction("ded","ТП к поезду","Train/Locomotive/Поезд","ТП",func
         end
     end
 end)
-addToggle("ded","ESP Золото","Красным",st.dedEspGold,function(v) st.dedEspGold=v; A.updDedESP() end)
-addToggle("ded","ESP Серебро","Красным",st.dedEspSilver,function(v) st.dedEspSilver=v; A.updDedESP() end)
-addToggle("ded","ESP Облигации","Красным",st.dedEspBonds,function(v) st.dedEspBonds=v; A.updDedESP() end)
-addToggle("ded","ESP Сущности","Красным",st.dedEspEnt,function(v) st.dedEspEnt=v; A.updDedESP() end)
+addToggle("ded","ESP Золото","Красным",st.dedEspGold,function(v) st.dedEspGold=v; updDedESP() end)
+addToggle("ded","ESP Серебро","Красным",st.dedEspSilver,function(v) st.dedEspSilver=v; updDedESP() end)
+addToggle("ded","ESP Облигации","Красным",st.dedEspBonds,function(v) st.dedEspBonds=v; updDedESP() end)
+addToggle("ded","ESP Сущности","Красным",st.dedEspEnt,function(v) st.dedEspEnt=v; updDedESP() end)
 
 -- 5. МИР / УТИЛИТЫ
-addToggle("world","Фуллбрайт","Яркий свет",st.fullbright,function(v) st.fullbright=v; A.updateEnv() end)
-addToggle("world","Убрать туман/погоду","Отключает эффекты",st.noWeather,function(v) st.noWeather=v; A.updateEnv() end)
-addToggle("world","Свободная камера","Откреплена",st.freecam,function(v) A.setFreecam(v) end)
-addToggle("world","Вид от 3-го лица","Лимит 1000",st.unlockCam,function(v) A.setUnlockCam(v) end)
-addInput("world","Поле зрения (FOV)",70,function(v) A.setFov(v); return st.fov end)
+addToggle("world","Фуллбрайт","Яркий свет",st.fullbright,function(v) st.fullbright=v; updateEnv() end)
+addToggle("world","Убрать туман/погоду","Отключает эффекты",st.noWeather,function(v) st.noWeather=v; updateEnv() end)
+addToggle("world","Свободная камера","Откреплена",st.freecam,function(v) setFreecam(v) end)
+addToggle("world","Вид от 3-го лица","Лимит 1000",st.unlockCam,function(v) setUnlockCam(v) end)
+addInput("world","Поле зрения (FOV)",70,function(v) setFov(v); return st.fov end)
 addToggle("world","Авто-кликер","Клик в центр",st.autoClick,function(v) st.autoClick=v end)
 addInput("world","Клик (мс)",100,function(v) st.clickDelay=math.clamp(math.floor(v),40,300); return st.clickDelay end)
-addAction("world","Перезаход (Rejoin)","Rejoin","Go",A.rejoin)
-addAction("world","Смена сервера (Server Hop)","Другой сервер","Go",A.serverHop)
+addToggle("world","Скрыть эффекты оружия","Убирает вспышки/трейлы",st.hideWeaponFx,function(v)
+    st.hideWeaponFx=v
+    setHideWeaponFx(v)
+    if v then
+        task.spawn(function()
+            while st.hideWeaponFx do task.wait(0.5); setHideWeaponFx(true) end
+        end)
+    end
+end)
+addAction("world","Перезаход (Rejoin)","Rejoin","Go",rejoin)
+addAction("world","Смена сервера (Server Hop)","Другой сервер","Go",serverHop)
 addToggle("world","Анти-АФК","Клик каждые 60 сек",st.antiAfk,function(v) st.antiAfk=v end)
-addAction("world","Копировать JobId","В буфер","Copy",A.copyJob)
+addAction("world","Копировать JobId","В буфер","Copy",copyJob)
 
--- GEAR PANEL
+-- 6. СТАТИСТИКА
+local statTimerLabel=addInput("stats","Таймер сессии (0:00)",0,function(v) return 0 end)
+local statKillLabel=addInput("stats","Счётчик убийств",0,function(v) return 0 end)
+
+task.spawn(function()
+    while true do
+        task.wait(1)
+        local elapsed=tick()-(st.statsTime or tick())
+        local m=math.floor(elapsed/60); local s=math.floor(elapsed%60)
+        if statTimerLabel then statTimerLabel.Text=string.format("Таймер сессии: %d:%02d",m,s) end
+        if statKillLabel then statKillLabel.Text="Счётчик убийств: "..tostring(st.killCount or 0) end
+    end
+end)
+
+-- 7. БЫСТРЫЕ ДЕЙСТВИЯ
+addAction("fast","Всё выключить","Отключает все функции","ВЫКЛ",function()
+    for k,v in pairs(st) do
+        if type(v)=="boolean" then st[k]=false end
+    end
+    setNoclip(false); setInvis(false); setSmoke(false); setFly(false)
+    setFpsBoost(false); setCross(false); updateEnv()
+    if aimLine then aimLine.Visible=false end
+    if fovFrame then fovFrame.Visible=false end
+    if plPanel then plPanel.Visible=false end
+end)
+addAction("fast","Респавн персонажа","Убить себя для респавна","РЕСПАВН",function()
+    local c=LP.Character
+    if c then
+        local h=c:FindFirstChildOfClass("Humanoid")
+        if h then pcall(function() h.Health=0 end) end
+    end
+end)
+addAction("fast","ТП в лагерь","Ищет Campfire/Костёр","ТП",function()
+    for _,d in ipairs(WS:GetDescendants()) do
+        if (d:IsA("Model") or d:IsA("BasePart")) and hasAny(d.Name,{"campfire","костер","костёр","camp"}) then
+            local ok,cf=pcall(function() return d:IsA("Model") and d:GetPivot() or d.CFrame end)
+            if ok and cf then
+                local c=LP.Character
+                if c then pcall(function() c:PivotTo(CFrame.new(cf.Position+Vector3.new(0,4,0))) end) end
+                break
+            end
+        end
+    end
+end)
+addAction("fast","ТП к поезду","Train/Поезд","ТП",function()
+    for _,d in ipairs(WS:GetDescendants()) do
+        if (d:IsA("Model") or d:IsA("BasePart")) and hasAny(d.Name,{"train","locomotive","поезд","rail"}) then
+            local ok,cf=pcall(function() return d:IsA("Model") and d:GetPivot() or d.CFrame end)
+            if ok and cf then
+                local c=LP.Character
+                if c then pcall(function() c:PivotTo(CFrame.new(cf.Position+Vector3.new(0,4,0))) end) end
+                break
+            end
+        end
+    end
+end)
+-- ============================================================
+-- ADMIN_SOFT1 v24 | Часть 3/3 (настройки, пароль, красота, старт)
+-- ============================================================
+
+-- Кнопка «Назад» для списка игроков
+local plBack=Instance.new("TextButton",mFrame)
+plBack.Size=UDim2.new(0,54,0,20)
+plBack.Position=UDim2.new(0,SW+8,0,36)
+plBack.BackgroundColor3=C.CARD2; plBack.BorderSizePixel=0; plBack.Text="Назад"
+plBack.Font=Enum.Font.GothamBold; plBack.TextSize=9; plBack.TextColor3=C.TXT
+plBack.AutoButtonColor=false; plBack.ZIndex=5; plBack.Visible=false
+mkCorner(plBack,6); mkStroke(plBack)
+plBack.MouseButton1Click:Connect(function()
+    plPanel.Visible=false; plBack.Visible=false
+    contentScroll.Visible=true; contentHeader.Visible=true
+    if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label; applySearch() end
+end)
+plPanel:GetPropertyChangedSignal("Visible"):Connect(function()
+    plBack.Visible=plPanel.Visible
+    if plPanel.Visible then contentHeader.Visible=false; contentScroll.Visible=false end
+end)
+
+-- Пульсация золотой плашки
+task.spawn(function()
+    while true do
+        task.wait(1.0)
+        if pillStroke then
+            Tw:Create(pillStroke,TweenInfo.new(0.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Transparency=0.15}):Play()
+            task.wait(0.7)
+            Tw:Create(pillStroke,TweenInfo.new(0.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Transparency=0.45}):Play()
+        end
+    end
+end)
+
+-- Плавное открытие меню (масштаб)
+mFrame:GetPropertyChangedSignal("Visible"):Connect(function()
+    if mFrame.Visible then
+        if uiscale then
+            uiscale.Scale=0.8
+            Tw:Create(uiscale,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=st.menuScale or 1}):Play()
+        end
+    end
+end)
+
+-- Цветные точки слева от карточек-тумблеров
+local function getToggleFrame(card)
+    for _,ch in ipairs(card:GetChildren()) do
+        if ch:IsA("Frame") and ch.AnchorPoint.X==1 and ch.AnchorPoint.Y==0.5
+            and ch.Size.X.Offset==28 and ch.Size.Y.Offset==14 then
+            return ch
+        end
+    end
+    return nil
+end
+
+for _,c in ipairs(allCards) do
+    if c.card then
+        local tf=getToggleFrame(c.card)
+        if tf then
+            local dot=Instance.new("Frame",c.card)
+            dot.Size=UDim2.new(0,6,0,6)
+            dot.Position=UDim2.new(0,2,0,8)
+            dot.BackgroundColor3=C.SUB
+            dot.BorderSizePixel=0; dot.ZIndex=4
+            mkCorner(dot,3)
+            c.dot=dot
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.4)
+        for _,c in ipairs(allCards) do
+            if c.dot and c.card and c.card.Visible then
+                local tf=getToggleFrame(c.card)
+                if tf then
+                    if tf.BackgroundColor3==C.ACCENT then
+                        c.dot.BackgroundColor3=Color3.fromRGB(90,220,110)
+                    else
+                        c.dot.BackgroundColor3=C.SUB
+                    end
+                end
+            end
+        end
+    end
+end)
+
+-- ============================================================
+--  ШЕСТЕРЁНКА / НАСТРОЙКИ
+-- ============================================================
 gearPanel=Instance.new("Frame",mFrame)
 gearPanel.Size=UDim2.new(1,-(SW+16),1,-68)
 gearPanel.Position=UDim2.new(0,SW+8,0,60)
@@ -1404,17 +1628,19 @@ gearPanel.BackgroundTransparency=1; gearPanel.Visible=false; gearPanel.ZIndex=2
 local gearTop=Instance.new("Frame",gearPanel)
 gearTop.Size=UDim2.new(1,-8,0,24); gearTop.Position=UDim2.new(0,0,0,0)
 gearTop.BackgroundTransparency=1; gearTop.ZIndex=2
+
 local gHeader=Instance.new("TextLabel",gearTop)
 gHeader.Size=UDim2.new(1,-60,1,0); gHeader.BackgroundTransparency=1; gHeader.Text="⚙ Настройки"
 gHeader.Font=Enum.Font.GothamBold; gHeader.TextSize=11; gHeader.TextColor3=C.GOLD_TXT
 gHeader.TextXAlignment=Enum.TextXAlignment.Left; gHeader.ZIndex=3
+
 local bBack=Instance.new("TextButton",gearTop)
 bBack.Size=UDim2.new(0,54,0,20); bBack.Position=UDim2.new(1,-54,0,2)
 bBack.BackgroundColor3=C.CARD2; bBack.BorderSizePixel=0; bBack.Text="Назад"
 bBack.Font=Enum.Font.GothamBold; bBack.TextSize=9; bBack.TextColor3=C.TXT
 bBack.AutoButtonColor=false; bBack.ZIndex=3; mkCorner(bBack,6)
 bBack.MouseButton1Click:Connect(function()
-    gearPanel.Visible=false; plPanel.Visible=false
+    gearPanel.Visible=false; plPanel.Visible=false; plBack.Visible=false
     contentScroll.Visible=true; contentHeader.Visible=true
     if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label; applySearch() end
 end)
@@ -1444,7 +1670,25 @@ local function mkGearToggle(titleTxt,descTxt,init,cb)
         dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
         dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
     end
-    mkToggle(card,init,cb)
+    local tr=Instance.new("Frame",card)
+    tr.Size=UDim2.new(0,28,0,14); tr.AnchorPoint=Vector2.new(1,0.5)
+    tr.Position=UDim2.new(1,-8,0.5,0)
+    tr.BackgroundColor3=init and C.ACCENT or C.OFF; tr.BorderSizePixel=0; tr.ZIndex=2
+    mkCorner(tr,7)
+    local knob=Instance.new("Frame",tr)
+    knob.Size=UDim2.new(0,10,0,10); knob.AnchorPoint=Vector2.new(0,0.5)
+    knob.Position=UDim2.new(0,init and 17 or 2,0.5,0)
+    knob.BackgroundColor3=C.TXT; knob.BorderSizePixel=0; knob.ZIndex=3
+    mkCorner(knob,5)
+    local state=init
+    local btn=Instance.new("TextButton",tr)
+    btn.Size=UDim2.new(1,0,1,0); btn.BackgroundTransparency=1; btn.Text=""; btn.ZIndex=4
+    btn.MouseButton1Click:Connect(function()
+        state=not state
+        tween(tr,0.14,{BackgroundColor3=state and C.ACCENT or C.OFF})
+        tween(knob,0.14,{Position=UDim2.new(0,state and 17 or 2,0.5,0)})
+        cb(state)
+    end)
 end
 local function mkGearBtn(titleTxt,descTxt,btnTxt,cb)
     local card=Instance.new("Frame",gearList)
@@ -1494,25 +1738,30 @@ mkGearToggle("ФПС/Пинг","Окно с FPS и пингом",false,function(
         infoB.Visible=true
     elseif infoB then infoB.Visible=false end
 end)
+
 task.spawn(function()
     while true do
         task.wait(0.5)
         if fpsEnabled and infoB and infoB._label then
-            local ok,ping=pcall(function() return A.Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
+            local ok,ping=pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
             infoB._label.Text="FPS: "..math.floor(1/RS.RenderStepped:Wait()).." | Ping: "..(ok and math.floor(ping) or 0).." ms"
         end
     end
 end)
+
 mkGearToggle("Антикик","Подмена LP.Kick",false,function(v)
     if v then pcall(function() LP.Kick=function() end end) end
 end)
+
 mkGearBtn("Прозрачность","0% / 20% / 40% / 60% / 80%","Next",function()
     local vals={0,0.2,0.4,0.6,0.8}; local nxt=0
     for _,x in ipairs(vals) do if x>st.menuTrans+0.01 then nxt=x; break end end
     if st.menuTrans>=0.79 then nxt=0 end
     st.menuTrans=math.clamp(nxt,0,0.8)
-    mFrame.BackgroundTransparency=st.menuTrans; side.BackgroundTransparency=st.menuTrans
+    mFrame.BackgroundTransparency=st.menuTrans
+    side.BackgroundTransparency=st.menuTrans
 end)
+
 mkGearBtn("Размер меню","80% / 100% / 120%","Next",function()
     local vals={0.8,1.0,1.2}; local nxt=0.8
     for _,x in ipairs(vals) do if x>st.menuScale+0.01 then nxt=x; break end end
@@ -1520,64 +1769,81 @@ mkGearBtn("Размер меню","80% / 100% / 120%","Next",function()
     st.menuScale=math.clamp(nxt,0.8,1.2)
     if uiscale then uiscale.Scale=st.menuScale end
 end)
+
 mkGearBtn("Сохранить настройки","Speed, Jump, Fly, FOV, Click, UI","Save",function()
     local cfg={speed=st.speed,jump=st.jump,flySpd=st.flySpd,fov=st.fov,
-        clickDelay=st.clickDelay,aimFilter=st.aimFilter,menuTrans=st.menuTrans,menuScale=st.menuScale}
-    pcall(function() if writefile then writefile("ADMIN_SOFT1_cfg.json",A.Http:JSONEncode(cfg)) end end)
+        clickDelay=st.clickDelay,aimFilter=st.aimFilter,menuTrans=st.menuTrans,menuScale=st.menuScale,
+        aimRadius=st.aimRadius,trigRadius=st.trigRadius,aimSmoothVal=st.aimSmoothVal,aimPart=st.aimPart}
+    pcall(function() if writefile then writefile("ADMIN_SOFT1_cfg.json",Http:JSONEncode(cfg)) end end)
     _G.__adminSoftCfg=cfg
 end)
+
 mkGearBtn("Загрузить настройки","Применить сохранённые","Load",function()
     local cfg=nil
-    pcall(function() if isfile and isfile("ADMIN_SOFT1_cfg.json") then cfg=A.Http:JSONDecode(readfile("ADMIN_SOFT1_cfg.json")) end end)
+    pcall(function() if isfile and isfile("ADMIN_SOFT1_cfg.json") then cfg=Http:JSONDecode(readfile("ADMIN_SOFT1_cfg.json")) end end)
     if not cfg then cfg=_G.__adminSoftCfg end
     if cfg and type(cfg)=="table" then
         if cfg.speed then st.speed=cfg.speed end
         if cfg.jump then st.jump=cfg.jump end
         if cfg.flySpd then st.flySpd=cfg.flySpd end
-        if cfg.fov then A.setFov(cfg.fov) end
+        if cfg.fov then setFov(cfg.fov) end
         if cfg.clickDelay then st.clickDelay=cfg.clickDelay end
         if cfg.aimFilter then st.aimFilter=cfg.aimFilter end
+        if cfg.aimRadius then st.aimRadius=cfg.aimRadius end
+        if cfg.trigRadius then st.trigRadius=cfg.trigRadius end
+        if cfg.aimSmoothVal then st.aimSmoothVal=cfg.aimSmoothVal end
+        if cfg.aimPart then st.aimPart=cfg.aimPart end
         if cfg.menuTrans then st.menuTrans=cfg.menuTrans; mFrame.BackgroundTransparency=cfg.menuTrans; side.BackgroundTransparency=cfg.menuTrans end
-        if cfg.menuScale and uiscale then uiscale.Scale=cfg.menuScale; st.menuScale=cfg.menuScale end
+        if cfg.menuScale then st.menuScale=cfg.menuScale; if uiscale then uiscale.Scale=cfg.menuScale end end
     end
 end)
+
 gearList.CanvasSize=UDim2.new(0,0,0,gY+10)
 
 themeBtn.MouseButton1Click:Connect(function()
-    gearPanel.Visible=true; plPanel.Visible=false; contentScroll.Visible=false; contentHeader.Visible=false
+    gearPanel.Visible=true
+    plPanel.Visible=false; plBack.Visible=false
+    contentScroll.Visible=false; contentHeader.Visible=false
     gearPanel.Position=UDim2.new(0,SW+18,0,60)
     tween(gearPanel,0.16,{Position=UDim2.new(0,SW+8,0,60)})
 end)
 
--- PASSWORD
+-- ============================================================
+--  ПАРОЛЬ
+-- ============================================================
 local function showPass()
     if keyOK or (ps and ps.Parent) then return end
-    A.blur.Enabled=true
+    blur.Enabled=true
     ps=Instance.new("ScreenGui",uiParent)
     ps.Name="PasswordScreen"; ps.ResetOnSpawn=false
     ps.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
     ps.DisplayOrder=999; ps.IgnoreGuiInset=true
+
     local pf=Instance.new("Frame",ps)
     pf.AnchorPoint=Vector2.new(0.5,0.5); pf.Position=UDim2.new(0.5,0,0.5,0)
     pf.Size=UDim2.new(0,250,0,120); pf.BackgroundColor3=C.BG; pf.BorderSizePixel=0
     mkCorner(pf,12); mkStroke(pf)
+
     local tl=Instance.new("TextLabel",pf)
     tl.Size=UDim2.new(1,0,0,32); tl.BackgroundTransparency=1
     tl.Text="Введите ключ:"; tl.Font=Enum.Font.GothamBold; tl.TextSize=18; tl.TextColor3=C.TXT
+
     tb=Instance.new("TextBox",pf)
     tb.Size=UDim2.new(1,-20,0,32); tb.Position=UDim2.new(0,10,0,40)
     tb.PlaceholderText="САНТА_123"; tb.Text=""; tb.ClearTextOnFocus=false
     tb.BackgroundColor3=C.CARD; tb.BorderSizePixel=0; tb.TextColor3=C.TXT
     tb.Font=Enum.Font.Gotham; tb.TextSize=16
     mkCorner(tb,8); mkStroke(tb)
+
     il=Instance.new("TextLabel",pf)
     il.Size=UDim2.new(1,0,0,24); il.Position=UDim2.new(0,0,1,-26)
     il.BackgroundTransparency=1; il.Text=""; il.TextColor3=C.RED
     il.TextSize=12; il.Font=Enum.Font.Gotham
+
     tb.FocusLost:Connect(function(ep)
         if not ep then return end
         if tb.Text:lower()=="санта_123" then
-            keyOK=true; _G.__softKeyOK=true; A.blur.Enabled=false
+            keyOK=true; _G.__softKeyOK=true; blur.Enabled=false
             if ps then ps:Destroy(); ps=nil end
             openM()
         else
@@ -1593,13 +1859,15 @@ end)
 
 searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
 
+-- Респавн
 LP.CharacterAdded:Connect(function(char)
     char:WaitForChild("HumanoidRootPart",5); task.wait(0.2)
-    if st.noclip then A.setNoclip(true) end
-    if st.smoke then st.smokeEmit=nil; task.wait(0.1); A.setSmoke(true) end
-    if st.fly then st.flyVel,st.flyForce,st.flyGyro=nil,nil,nil; A.setFly(true) end
+    if st.noclip then setNoclip(true) end
+    if st.smoke then st.smokeEmit=nil; task.wait(0.1); setSmoke(true) end
+    if st.fly then st.flyVel,st.flyForce,st.flyGyro=nil,nil,nil; setFly(true) end
 end)
 
+-- Хоткей
 UIS.InputBegan:Connect(function(i,gp)
     if gp or not keyOK then return end
     if i.KeyCode==Enum.KeyCode.RightControl then
@@ -1607,16 +1875,20 @@ UIS.InputBegan:Connect(function(i,gp)
     end
 end)
 
-A.fixClouds(false)
+-- ============================================================
+--  СТАРТ
+-- ============================================================
+fixClouds(false)
+
 activeTab=pPlayer
 selectTab(pPlayer)
 
 if keyOK then
-    A.blur.Enabled=false
+    blur.Enabled=false
     if ps then ps:Destroy(); ps=nil end
     openM()
 else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v23] OK")
+print("[ADMIN_SOFT1 v24] OK")
