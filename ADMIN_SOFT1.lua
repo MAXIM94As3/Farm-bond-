@@ -1,5 +1,5 @@
 -- ============================================================
--- ADMIN_SOFT1 v25 | Часть 1/3 (логика)
+-- ADMIN_SOFT1 v26 | Часть 1/3 (логика)
 -- Ключ: САНТА_123 | ☯ | RightCtrl
 -- ============================================================
 local Players=game:GetService("Players")
@@ -26,7 +26,7 @@ pcall(function()
     end
 end)
 
-for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui"}) do
+for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui","RainGui"}) do
     local o=PG:FindFirstChild(n); if o then o:Destroy() end
     if uiParent and uiParent~=PG then
         local o2=uiParent:FindFirstChild(n); if o2 then o2:Destroy() end
@@ -112,7 +112,6 @@ local function drag(fr,h)
     end)
 end
 
--- forward UI (создаются в части 3)
 local mGui,mFrame,fBtn,infoB,ps,tb,il,flyU,flyD,gearPanel,activePill,searchBox,contentScroll,contentHeader
 local aimLineGui,aimLine,fovGui,fovFrame,plPanel
 local tabs={}
@@ -547,7 +546,6 @@ local function watchPlayer(p)
     if cam and h then pcall(function() cam.CameraSubject=h end) end
 end
 
--- Авто-хил
 task.spawn(function()
     while true do
         task.wait(1)
@@ -568,7 +566,6 @@ task.spawn(function()
     end
 end)
 
--- Двойной прыжок
 UIS.JumpRequest:Connect(function()
     if st.doubleJump and not st.fly then
         local c=LP.Character; local h=c and c:FindFirstChildOfClass("Humanoid")
@@ -587,7 +584,6 @@ RS.Heartbeat:Connect(function()
     end
 end)
 
--- ЦИКЛЫ
 task.spawn(function()
     for _=1,15 do
         local ok,res=pcall(function()
@@ -868,7 +864,6 @@ task.spawn(function()
     end
 end)
 
--- Хук на убийства для статистики
 local function hookChar(char)
     if not char then return end
     local h=char:FindFirstChildOfClass("Humanoid")
@@ -901,7 +896,6 @@ task.spawn(function()
     end
 end)
 
--- таблица для UI (часть 2 и 3)
 _G.ADMIN24={
     Players=Players, LP=LP, WS=WS, UIS=UIS, RS=RS, Stats=Stats, Lighting=Lighting,
     C=C, st=st, uiParent=uiParent, blur=blur, keyOK=keyOK,
@@ -916,10 +910,9 @@ _G.ADMIN24={
     fixClouds=fixClouds, Http=Http,
 }
 -- ============================================================
--- ADMIN_SOFT1 v25 | Часть 2/3 (UI + вкладки + карточки)
+-- ADMIN_SOFT1 v26 | Часть 2/3 (UI + вкладки + карточки)
 -- ============================================================
 
--- AIM LINE
 aimLineGui=Instance.new("ScreenGui",uiParent)
 aimLineGui.Name="AimLineGui"; aimLineGui.ResetOnSpawn=false
 aimLineGui.IgnoreGuiInset=true; aimLineGui.DisplayOrder=58
@@ -928,7 +921,6 @@ aimLine.AnchorPoint=Vector2.new(0,0.5); aimLine.Size=UDim2.new(0,0,0,2)
 aimLine.BackgroundColor3=Color3.fromRGB(255,60,60); aimLine.BorderSizePixel=0
 aimLine.Visible=false
 
--- FOV CIRCLE
 fovGui=Instance.new("ScreenGui",uiParent)
 fovGui.Name="FovCircleGui"; fovGui.ResetOnSpawn=false
 fovGui.IgnoreGuiInset=true; fovGui.DisplayOrder=55
@@ -942,7 +934,6 @@ local fovCorner=Instance.new("UICorner",fovFrame); fovCorner.CornerRadius=UDim.n
 local fovStroke=Instance.new("UIStroke",fovFrame)
 fovStroke.Color=C.ACCENT; fovStroke.Thickness=1.5; fovStroke.Transparency=0.35
 
--- SNOW
 local snow=Instance.new("ScreenGui",uiParent)
 snow.Name="SnowGui"; snow.ResetOnSpawn=false
 snow.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -967,7 +958,6 @@ RS.RenderStepped:Connect(function(dt)
     end
 end)
 
--- MAIN WINDOW
 mGui=Instance.new("ScreenGui",uiParent)
 mGui.Name="SoftMenu"; mGui.ResetOnSpawn=false
 mGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
@@ -1088,7 +1078,6 @@ contentScroll.BackgroundTransparency=1; contentScroll.BorderSizePixel=0
 contentScroll.ScrollBarThickness=2; contentScroll.ScrollBarImageColor3=C.GOLD
 contentScroll.CanvasSize=UDim2.new(0,0,0,0); contentScroll.ZIndex=2
 
--- PLAYER LIST PANEL
 plPanel=Instance.new("ScrollingFrame",mFrame)
 plPanel.Size=UDim2.new(1,-(SW+16),1,-68)
 plPanel.Position=UDim2.new(0,SW+8,0,60)
@@ -1142,7 +1131,6 @@ function refreshPlayerList()
     plPanel.CanvasSize=UDim2.new(0,0,0,y+10)
 end
 
--- HELPERS
 local function mkToggle(parent,init,cb)
     local tr=Instance.new("Frame",parent)
     tr.Size=UDim2.new(0,28,0,14); tr.AnchorPoint=Vector2.new(1,0.5)
@@ -1324,7 +1312,6 @@ addToggle("player","Бессмертие","Health=MaxHealth",st.god,function(v) 
 addToggle("player","Ноуклип","Проход сквозь объекты",st.noclip,function(v) setNoclip(v) end)
 addToggle("player","Полёт","Джойстик + ⬆/⬇",st.fly,function(v) setFly(v) end)
 addToggle("player","Невидимость","Прозрачность частей",st.invis,function(v) setInvis(v) end)
-addToggle("player","Дым сзади","Дым из зада",st.smoke,function(v) setSmoke(v) end)
 addToggle("player","Буст ФПС","Отключить частицы",st.fps,function(v) setFpsBoost(v) end)
 addToggle("player","Авто-хил","Лечение при HP<35%",st.autoHeal,function(v) st.autoHeal=v end)
 addToggle("player","Двойной прыжок","2-й прыжок в воздухе",st.doubleJump,function(v) st.doubleJump=v end)
@@ -1529,370 +1516,7 @@ addAction("fast","ТП к поезду","Train/Поезд","ТП",function()
             end
         end
     end
-end) 
--- ============================================================
--- ADMIN_SOFT1 v25 | Часть 3/3 (настройки, пароль, красота, старт)
--- ============================================================
-
--- Кнопка «Назад» для списка игроков
-local plBack=Instance.new("TextButton",mFrame)
-plBack.Size=UDim2.new(0,54,0,20)
-plBack.Position=UDim2.new(0,SW+8,0,36)
-plBack.BackgroundColor3=C.CARD2; plBack.BorderSizePixel=0; plBack.Text="Назад"
-plBack.Font=Enum.Font.GothamBold; plBack.TextSize=9; plBack.TextColor3=C.TXT
-plBack.AutoButtonColor=false; plBack.ZIndex=5; plBack.Visible=false
-mkCorner(plBack,6); mkStroke(plBack)
-plBack.MouseButton1Click:Connect(function()
-    plPanel.Visible=false; plBack.Visible=false
-    contentScroll.Visible=true; contentHeader.Visible=true
-    if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label; applySearch() end
 end)
-plPanel:GetPropertyChangedSignal("Visible"):Connect(function()
-    plBack.Visible=plPanel.Visible
-    if plPanel.Visible then contentHeader.Visible=false; contentScroll.Visible=false end
-end)
-
--- Пульсация золотой плашки
-task.spawn(function()
-    while true do
-        task.wait(1.0)
-        if pillStroke then
-            Tw:Create(pillStroke,TweenInfo.new(0.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Transparency=0.15}):Play()
-            task.wait(0.7)
-            Tw:Create(pillStroke,TweenInfo.new(0.7,Enum.EasingStyle.Sine,Enum.EasingDirection.InOut),{Transparency=0.45}):Play()
-        end
-    end
-end)
-
--- Плавное открытие меню (масштаб)
-mFrame:GetPropertyChangedSignal("Visible"):Connect(function()
-    if mFrame.Visible then
-        if uiscale then
-            uiscale.Scale=0.8
-            Tw:Create(uiscale,TweenInfo.new(0.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=st.menuScale or 1}):Play()
-        end
-    end
-end)
-
--- Цветные точки слева от карточек-тумблеров
-local function getToggleFrame(card)
-    for _,ch in ipairs(card:GetChildren()) do
-        if ch:IsA("Frame") and ch.AnchorPoint.X==1 and ch.AnchorPoint.Y==0.5
-            and ch.Size.X.Offset==28 and ch.Size.Y.Offset==14 then
-            return ch
-        end
-    end
-    return nil
-end
-
-for _,c in ipairs(allCards) do
-    if c.card then
-        local tf=getToggleFrame(c.card)
-        if tf then
-            local dot=Instance.new("Frame",c.card)
-            dot.Size=UDim2.new(0,6,0,6)
-            dot.Position=UDim2.new(0,2,0,8)
-            dot.BackgroundColor3=C.SUB
-            dot.BorderSizePixel=0; dot.ZIndex=4
-            mkCorner(dot,3)
-            c.dot=dot
-        end
-    end
-end
-
-task.spawn(function()
-    while true do
-        task.wait(0.4)
-        for _,c in ipairs(allCards) do
-            if c.dot and c.card and c.card.Visible then
-                local tf=getToggleFrame(c.card)
-                if tf then
-                    if tf.BackgroundColor3==C.ACCENT then
-                        c.dot.BackgroundColor3=Color3.fromRGB(90,220,110)
-                    else
-                        c.dot.BackgroundColor3=C.SUB
-                    end
-                end
-            end
-        end
-    end
-end)
-
--- ============================================================
---  ШЕСТЕРЁНКА / НАСТРОЙКИ
--- ============================================================
-gearPanel=Instance.new("Frame",mFrame)
-gearPanel.Size=UDim2.new(1,-(SW+16),1,-68)
-gearPanel.Position=UDim2.new(0,SW+8,0,60)
-gearPanel.BackgroundTransparency=1; gearPanel.Visible=false; gearPanel.ZIndex=2
-
-local gearTop=Instance.new("Frame",gearPanel)
-gearTop.Size=UDim2.new(1,-8,0,24); gearTop.Position=UDim2.new(0,0,0,0)
-gearTop.BackgroundTransparency=1; gearTop.ZIndex=2
-
-local gHeader=Instance.new("TextLabel",gearTop)
-gHeader.Size=UDim2.new(1,-60,1,0); gHeader.BackgroundTransparency=1; gHeader.Text="⚙ Настройки"
-gHeader.Font=Enum.Font.GothamBold; gHeader.TextSize=11; gHeader.TextColor3=C.GOLD_TXT
-gHeader.TextXAlignment=Enum.TextXAlignment.Left; gHeader.ZIndex=3
-
-local bBack=Instance.new("TextButton",gearTop)
-bBack.Size=UDim2.new(0,54,0,20); bBack.Position=UDim2.new(1,-54,0,2)
-bBack.BackgroundColor3=C.CARD2; bBack.BorderSizePixel=0; bBack.Text="Назад"
-bBack.Font=Enum.Font.GothamBold; bBack.TextSize=9; bBack.TextColor3=C.TXT
-bBack.AutoButtonColor=false; bBack.ZIndex=3; mkCorner(bBack,6)
-bBack.MouseButton1Click:Connect(function()
-    gearPanel.Visible=false; plPanel.Visible=false; plBack.Visible=false
-    contentScroll.Visible=true; contentHeader.Visible=true
-    if activeTab then contentHeader.Text=activeTab.emoji.." "..activeTab.label; applySearch() end
-end)
-
-local gearList=Instance.new("ScrollingFrame",gearPanel)
-gearList.Size=UDim2.new(1,-8,1,-28); gearList.Position=UDim2.new(0,0,0,28)
-gearList.BackgroundTransparency=1; gearList.BorderSizePixel=0
-gearList.ScrollBarThickness=2; gearList.ScrollBarImageColor3=C.GOLD
-gearList.CanvasSize=UDim2.new(0,0,0,0); gearList.ZIndex=2
-
-local gY=0
-local function mkGearToggle(titleTxt,descTxt,init,cb)
-    local card=Instance.new("Frame",gearList)
-    card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
-    card.Position=UDim2.new(0,0,0,gY); gY=gY+36
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
-    mkCorner(card,7); mkStroke(card)
-    local tl=Instance.new("TextLabel",card)
-    tl.Size=UDim2.new(1,-40,0,14); tl.Position=UDim2.new(0,8,0,5)
-    tl.BackgroundTransparency=1; tl.Text=titleTxt
-    tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
-    if descTxt then
-        local dl=Instance.new("TextLabel",card)
-        dl.Size=UDim2.new(1,-40,0,14); dl.Position=UDim2.new(0,8,0,19)
-        dl.BackgroundTransparency=1; dl.Text=descTxt
-        dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
-    end
-    local tr=Instance.new("Frame",card)
-    tr.Size=UDim2.new(0,28,0,14); tr.AnchorPoint=Vector2.new(1,0.5)
-    tr.Position=UDim2.new(1,-8,0.5,0)
-    tr.BackgroundColor3=init and C.ACCENT or C.OFF; tr.BorderSizePixel=0; tr.ZIndex=2
-    mkCorner(tr,7)
-    local knob=Instance.new("Frame",tr)
-    knob.Size=UDim2.new(0,10,0,10); knob.AnchorPoint=Vector2.new(0,0.5)
-    knob.Position=UDim2.new(0,init and 17 or 2,0.5,0)
-    knob.BackgroundColor3=C.TXT; knob.BorderSizePixel=0; knob.ZIndex=3
-    mkCorner(knob,5)
-    local state=init
-    local btn=Instance.new("TextButton",tr)
-    btn.Size=UDim2.new(1,0,1,0); btn.BackgroundTransparency=1; btn.Text=""; btn.ZIndex=4
-    btn.MouseButton1Click:Connect(function()
-        state=not state
-        tween(tr,0.14,{BackgroundColor3=state and C.ACCENT or C.OFF})
-        tween(knob,0.14,{Position=UDim2.new(0,state and 17 or 2,0.5,0)})
-        cb(state)
-    end)
-end
-local function mkGearBtn(titleTxt,descTxt,btnTxt,cb)
-    local card=Instance.new("Frame",gearList)
-    card.Size=UDim2.new(1,-8,0,descTxt and 40 or 32)
-    card.Position=UDim2.new(0,0,0,gY); gY=gY+36
-    card.BackgroundColor3=C.CARD; card.BorderSizePixel=0; card.ZIndex=2
-    mkCorner(card,7); mkStroke(card)
-    local tl=Instance.new("TextLabel",card)
-    tl.Size=UDim2.new(1,-76,0,14); tl.Position=UDim2.new(0,8,0,5)
-    tl.BackgroundTransparency=1; tl.Text=titleTxt
-    tl.Font=Enum.Font.GothamBold; tl.TextSize=10; tl.TextColor3=C.TXT
-    tl.TextXAlignment=Enum.TextXAlignment.Left; tl.ZIndex=3
-    if descTxt then
-        local dl=Instance.new("TextLabel",card)
-        dl.Size=UDim2.new(1,-76,0,14); dl.Position=UDim2.new(0,8,0,19)
-        dl.BackgroundTransparency=1; dl.Text=descTxt
-        dl.Font=Enum.Font.Gotham; dl.TextSize=8; dl.TextColor3=C.SUB
-        dl.TextXAlignment=Enum.TextXAlignment.Left; dl.ZIndex=3
-    end
-    local b=Instance.new("TextButton",card)
-    b.Size=UDim2.new(0,60,0,20); b.Position=UDim2.new(1,-66,0.5,-10)
-    b.BackgroundColor3=C.ACCENT; b.BorderSizePixel=0; b.Text=btnTxt
-    b.Font=Enum.Font.GothamBold; b.TextSize=9; b.TextColor3=C.TXT
-    b.AutoButtonColor=false; b.ZIndex=3; mkCorner(b,6)
-    b.MouseButton1Click:Connect(function()
-        tween(b,0.1,{BackgroundColor3=C.CARD2})
-        task.delay(0.15,function() if b and b.Parent then tween(b,0.12,{BackgroundColor3=C.ACCENT}) end end)
-        cb()
-    end)
-end
-
-mkGearToggle("ФПС/Пинг","Окно с FPS и пингом",false,function(v)
-    fpsEnabled=v
-    if v then
-        if not infoB then
-            infoB=Instance.new("Frame",mGui)
-            infoB.Size=UDim2.new(0,135,0,24); infoB.Position=UDim2.new(1,-145,0,10)
-            infoB.BackgroundColor3=C.CARD; infoB.BackgroundTransparency=0.1
-            infoB.BorderSizePixel=0; infoB.Active=true; infoB.ZIndex=15
-            mkCorner(infoB,7); mkStroke(infoB); drag(infoB)
-            local infoL=Instance.new("TextLabel",infoB)
-            infoL.Size=UDim2.new(1,-6,1,-2); infoL.Position=UDim2.new(0,3,0,1)
-            infoL.BackgroundTransparency=1; infoL.Text="FPS: -- | Ping: -- ms"
-            infoL.Font=Enum.Font.GothamBold; infoL.TextSize=11; infoL.TextColor3=C.TXT
-            infoB._label=infoL
-        end
-        infoB.Visible=true
-    elseif infoB then infoB.Visible=false end
-end)
-
-task.spawn(function()
-    while true do
-        task.wait(0.5)
-        if fpsEnabled and infoB and infoB._label then
-            local ok,ping=pcall(function() return Stats.Network.ServerStatsItem["Data Ping"]:GetValue() end)
-            infoB._label.Text="FPS: "..math.floor(1/RS.RenderStepped:Wait()).." | Ping: "..(ok and math.floor(ping) or 0).." ms"
-        end
-    end
-end)
-
-mkGearToggle("Антикик","Подмена LP.Kick",false,function(v)
-    if v then pcall(function() LP.Kick=function() end end) end
-end)
-
-mkGearBtn("Прозрачность","0% / 20% / 40% / 60% / 80%","Next",function()
-    local vals={0,0.2,0.4,0.6,0.8}; local nxt=0
-    for _,x in ipairs(vals) do if x>st.menuTrans+0.01 then nxt=x; break end end
-    if st.menuTrans>=0.79 then nxt=0 end
-    st.menuTrans=math.clamp(nxt,0,0.8)
-    mFrame.BackgroundTransparency=st.menuTrans
-    side.BackgroundTransparency=st.menuTrans
-end)
-
-mkGearBtn("Размер меню","80% / 100% / 120%","Next",function()
-    local vals={0.8,1.0,1.2}; local nxt=0.8
-    for _,x in ipairs(vals) do if x>st.menuScale+0.01 then nxt=x; break end end
-    if st.menuScale>=1.19 then nxt=0.8 end
-    st.menuScale=math.clamp(nxt,0.8,1.2)
-    if uiscale then uiscale.Scale=st.menuScale end
-end)
-
-mkGearBtn("Сохранить настройки","Speed, Jump, Fly, FOV, Click, UI","Save",function()
-    local cfg={speed=st.speed,jump=st.jump,flySpd=st.flySpd,fov=st.fov,
-        clickDelay=st.clickDelay,aimFilter=st.aimFilter,menuTrans=st.menuTrans,menuScale=st.menuScale,
-        aimRadius=st.aimRadius,trigRadius=st.trigRadius,aimSmoothVal=st.aimSmoothVal,aimPart=st.aimPart}
-    pcall(function() if writefile then writefile("ADMIN_SOFT1_cfg.json",Http:JSONEncode(cfg)) end end)
-    _G.__adminSoftCfg=cfg
-end)
-
-mkGearBtn("Загрузить настройки","Применить сохранённые","Load",function()
-    local cfg=nil
-    pcall(function() if isfile and isfile("ADMIN_SOFT1_cfg.json") then cfg=Http:JSONDecode(readfile("ADMIN_SOFT1_cfg.json")) end end)
-    if not cfg then cfg=_G.__adminSoftCfg end
-    if cfg and type(cfg)=="table" then
-        if cfg.speed then st.speed=cfg.speed end
-        if cfg.jump then st.jump=cfg.jump end
-        if cfg.flySpd then st.flySpd=cfg.flySpd end
-        if cfg.fov then setFov(cfg.fov) end
-        if cfg.clickDelay then st.clickDelay=cfg.clickDelay end
-        if cfg.aimFilter then st.aimFilter=cfg.aimFilter end
-        if cfg.aimRadius then st.aimRadius=cfg.aimRadius end
-        if cfg.trigRadius then st.trigRadius=cfg.trigRadius end
-        if cfg.aimSmoothVal then st.aimSmoothVal=cfg.aimSmoothVal end
-        if cfg.aimPart then st.aimPart=cfg.aimPart end
-        if cfg.menuTrans then st.menuTrans=cfg.menuTrans; mFrame.BackgroundTransparency=cfg.menuTrans; side.BackgroundTransparency=cfg.menuTrans end
-        if cfg.menuScale then st.menuScale=cfg.menuScale; if uiscale then uiscale.Scale=cfg.menuScale end end
-    end
-end)
-
-gearList.CanvasSize=UDim2.new(0,0,0,gY+10)
-
-themeBtn.MouseButton1Click:Connect(function()
-    gearPanel.Visible=true
-    plPanel.Visible=false; plBack.Visible=false
-    contentScroll.Visible=false; contentHeader.Visible=false
-    gearPanel.Position=UDim2.new(0,SW+18,0,60)
-    tween(gearPanel,0.16,{Position=UDim2.new(0,SW+8,0,60)})
-end)
-
--- ============================================================
---  ПАРОЛЬ
--- ============================================================
-local function showPass()
-    if keyOK or (ps and ps.Parent) then return end
-    blur.Enabled=true
-    ps=Instance.new("ScreenGui",uiParent)
-    ps.Name="PasswordScreen"; ps.ResetOnSpawn=false
-    ps.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
-    ps.DisplayOrder=999; ps.IgnoreGuiInset=true
-
-    local pf=Instance.new("Frame",ps)
-    pf.AnchorPoint=Vector2.new(0.5,0.5); pf.Position=UDim2.new(0.5,0,0.5,0)
-    pf.Size=UDim2.new(0,250,0,120); pf.BackgroundColor3=C.BG; pf.BorderSizePixel=0
-    mkCorner(pf,12); mkStroke(pf)
-
-    local tl=Instance.new("TextLabel",pf)
-    tl.Size=UDim2.new(1,0,0,32); tl.BackgroundTransparency=1
-    tl.Text="Введите ключ:"; tl.Font=Enum.Font.GothamBold; tl.TextSize=18; tl.TextColor3=C.TXT
-
-    tb=Instance.new("TextBox",pf)
-    tb.Size=UDim2.new(1,-20,0,32); tb.Position=UDim2.new(0,10,0,40)
-    tb.PlaceholderText="САНТА_123"; tb.Text=""; tb.ClearTextOnFocus=false
-    tb.BackgroundColor3=C.CARD; tb.BorderSizePixel=0; tb.TextColor3=C.TXT
-    tb.Font=Enum.Font.Gotham; tb.TextSize=16
-    mkCorner(tb,8); mkStroke(tb)
-
-    il=Instance.new("TextLabel",pf)
-    il.Size=UDim2.new(1,0,0,24); il.Position=UDim2.new(0,0,1,-26)
-    il.BackgroundTransparency=1; il.Text=""; il.TextColor3=C.RED
-    il.TextSize=12; il.Font=Enum.Font.Gotham
-
-    tb.FocusLost:Connect(function(ep)
-        if not ep then return end
-        if tb.Text:lower()=="санта_123" then
-            keyOK=true; _G.__softKeyOK=true; blur.Enabled=false
-            if ps then ps:Destroy(); ps=nil end
-            openM()
-        else
-            il.Text="Неверный ключ!"; task.wait(1.2)
-            if il then il.Text="" end; if tb then tb.Text="" end
-        end
-    end)
-end
-
-fBtn.MouseButton1Click:Connect(function()
-    if not keyOK then showPass() else openM() end
-end)
-
-searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
-
--- Респавн
-LP.CharacterAdded:Connect(function(char)
-    char:WaitForChild("HumanoidRootPart",5); task.wait(0.2)
-    if st.noclip then setNoclip(true) end
-    if st.smoke then st.smokeEmit=nil; task.wait(0.1); setSmoke(true) end
-    if st.fly then st.flyVel,st.flyForce,st.flyGyro=nil,nil,nil; setFly(true) end
-end)
-
--- Хоткей
-UIS.InputBegan:Connect(function(i,gp)
-    if gp or not keyOK then return end
-    if i.KeyCode==Enum.KeyCode.RightControl then
-        if isOpen then closeM() else openM() end
-    end
-end)
-
--- ============================================================
---  СТАРТ
--- ============================================================
-fixClouds(false)
-
-activeTab=pPlayer
-selectTab(pPlayer)
-
-if keyOK then
-    blur.Enabled=false
-    if ps then ps:Destroy(); ps=nil end
-    openM()
-else
-    showPass()
-end
-
-print("[ADMIN_SOFT1 v25] OK")
 -- ============================================================
 --  ПАТЧ v25 | ESP-вкладка + Трассеры + Скелет + Бокс + Предикция
 -- ============================================================
@@ -1978,7 +1602,6 @@ addAction("esp","Толщина линий","МЕЛКИЙ / СРЕДНИЙ / Б�
     end
 end)
 
--- overlay для трассеров / скелета / боксов
 local espGui=Instance.new("ScreenGui",uiParent)
 espGui.Name="EspOverlayGui"; espGui.ResetOnSpawn=false
 espGui.IgnoreGuiInset=true; espGui.DisplayOrder=57
@@ -2058,7 +1681,6 @@ RS.RenderStepped:Connect(function()
     end
     local vpSize=cam.ViewportSize
 
-    -- трассеры
     local tIdx=0
     if st.tracers then
         local cx,cy=vpSize.X*0.5, vpSize.Y-70
@@ -2085,7 +1707,6 @@ RS.RenderStepped:Connect(function()
     end
     for i=tIdx+1,#tracerPool do tracerPool[i].Visible=false end
 
-    -- боксы + скелет
     local bIdx=0
     local skIdx=0
     if st.box2d or st.skeleton then
@@ -2150,3 +1771,347 @@ RS.RenderStepped:Connect(function()
 end)
 
 print("[ADMIN_SOFT1 v25] Патч ESP применён")
+-- ============================================================
+-- ADMIN_SOFT1 v26 | Часть 4/4 (Визуал/Атмосфера + удаление дыма)
+-- ============================================================
+
+-- 1) Удаляем "Дым сзади"
+for i=#allCards,1,-1 do
+    local c=allCards[i]
+    if c and c.title=="Дым сзади" then
+        if c.card then pcall(function() c.card:Destroy() end) end
+        table.remove(allCards,i)
+    end
+end
+st.smoke=false
+pcall(function() setSmoke(false) end)
+pcall(function() applySearch() end)
+
+-- 2) Состояния
+st.fxSnow=true
+st.fxRain=false
+st.fxFootFire=false
+st.fxFootIce=false
+st.fxFootGlow=false
+st.fxSparks=false
+st.fxBubbles=false
+st.fxRainbowParticles=false
+st.fxAuraGold=false
+st.fxAuraRainbow=false
+st.fxAuraFire=false
+st.fxTrailFire=false
+st.fxTrailIce=false
+st.fxTrailRainbow=false
+st.fxTrailColor=false
+st.trailColor=Color3.fromRGB(255,80,200)
+
+local FX={}
+local function getHRP()
+    local c=LP.Character
+    return c and c:FindFirstChild("HumanoidRootPart")
+end
+local function rmFx(key)
+    local o=FX[key]
+    if o then
+        for _,x in ipairs(o) do
+            if x and x.Parent then pcall(function() x:Destroy() end) end
+        end
+    end
+    FX[key]=nil
+end
+local function addFx(key, obj)
+    if not FX[key] then FX[key]={} end
+    table.insert(FX[key], obj)
+end
+
+-- 3) Снег / Дождь
+local snowGui=uiParent:FindFirstChild("SnowGui") or PG:FindFirstChild("SnowGui")
+if snowGui then snowGui.Enabled=true end
+
+local rainGui=uiParent:FindFirstChild("RainGui")
+if not rainGui then
+    rainGui=Instance.new("ScreenGui", uiParent)
+    rainGui.Name="RainGui"; rainGui.ResetOnSpawn=false
+    rainGui.IgnoreGuiInset=true; rainGui.DisplayOrder=0; rainGui.Enabled=false
+end
+if #rainGui:GetChildren()==0 then
+    for i=1,120 do
+        local f=Instance.new("Frame", rainGui)
+        f.Size=UDim2.new(0,1,0,math.random(8,16))
+        f.BackgroundColor3=Color3.fromRGB(160,200,255)
+        f.BackgroundTransparency=math.random(30,60)/100
+        f.BorderSizePixel=0
+        f.Position=UDim2.new(math.random(),0,-0.05,0)
+    end
+end
+local rainDrops={}
+for _,f in ipairs(rainGui:GetChildren()) do
+    if f:IsA("Frame") then
+        table.insert(rainDrops,{f=f, vy=math.random(180,280)/100, dx=math.random(-5,5)/100})
+    end
+end
+RS.RenderStepped:Connect(function(dt)
+    if not rainGui.Enabled then return end
+    for _,d in ipairs(rainDrops) do
+        local p=d.f.Position
+        local y=p.Y.Scale+d.vy*dt
+        local x=p.X.Scale+d.dx*dt
+        if y>1.05 then y=-0.05; x=math.random() end
+        if x>1.05 then x=0 elseif x<-0.05 then x=1 end
+        d.f.Position=UDim2.new(x,0,y,0)
+    end
+end)
+
+-- 4) Следы под ногами
+local function setFootFire(v)
+    st.fxFootFire=v; rmFx("footFire"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,-2.6,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://243660358"; e.Rate=60
+    e.Lifetime=NumberRange.new(0.4,0.9); e.Speed=NumberRange.new(1,3)
+    e.SpreadAngle=Vector2.new(180,180)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.5), NumberSequenceKeypoint.new(1,0)})
+    e.Color=ColorSequence.new(Color3.fromRGB(255,180,60), Color3.fromRGB(255,60,10))
+    e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.2), NumberSequenceKeypoint.new(1,1)})
+    e.RotSpeed=NumberRange.new(-120,120)
+    addFx("footFire",att); addFx("footFire",e)
+end
+
+local function setFootIce(v)
+    st.fxFootIce=v; rmFx("footIce"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,-2.6,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://243660358"; e.Rate=50
+    e.Lifetime=NumberRange.new(0.5,1.0); e.Speed=NumberRange.new(0.5,2)
+    e.SpreadAngle=Vector2.new(180,180)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.3), NumberSequenceKeypoint.new(1,0)})
+    e.Color=ColorSequence.new(Color3.fromRGB(180,240,255), Color3.fromRGB(120,200,255))
+    e.LightEmission=0.6
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.25), NumberSequenceKeypoint.new(1,1)})
+    addFx("footIce",att); addFx("footIce",e)
+end
+
+local function setFootGlow(v)
+    st.fxFootGlow=v; rmFx("footGlow"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,-2.6,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://241876428"; e.Rate=80
+    e.Lifetime=NumberRange.new(0.3,0.6); e.Speed=0
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.2), NumberSequenceKeypoint.new(1,0)})
+    e.Color=ColorSequence.new(Color3.fromRGB(255,255,255))
+    e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.2), NumberSequenceKeypoint.new(1,1)})
+    addFx("footGlow",att); addFx("footGlow",e)
+end
+
+-- 5) Частицы вокруг
+local function setSparks(v)
+    st.fxSparks=v; rmFx("sparks"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,0,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://241876428"; e.Rate=40
+    e.Lifetime=NumberRange.new(0.4,0.8); e.Speed=NumberRange.new(4,10)
+    e.SpreadAngle=Vector2.new(180,180)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0.8), NumberSequenceKeypoint.new(1,0)})
+    e.Color=ColorSequence.new(Color3.fromRGB(255,230,80), Color3.fromRGB(255,120,30))
+    e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.1), NumberSequenceKeypoint.new(1,1)})
+    addFx("sparks",att); addFx("sparks",e)
+end
+
+local function setBubbles(v)
+    st.fxBubbles=v; rmFx("bubbles"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,-2,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://241876428"; e.Rate=15
+    e.Lifetime=NumberRange.new(1.2,2.5); e.Speed=NumberRange.new(2,4)
+    e.SpreadAngle=Vector2.new(30,30); e.Acceleration=Vector3.new(0,3,0)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,0.4), NumberSequenceKeypoint.new(1,1.2)})
+    e.Color=ColorSequence.new(Color3.fromRGB(180,230,255))
+    e.LightEmission=0.3
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.2), NumberSequenceKeypoint.new(1,0.8)})
+    addFx("bubbles",att); addFx("bubbles",e)
+end
+
+local RAINBOW_COLS={Color3.fromRGB(255,80,80),Color3.fromRGB(255,200,60),Color3.fromRGB(120,255,120),Color3.fromRGB(90,180,255),Color3.fromRGB(180,120,255)}
+local function rainbowSeq()
+    local ks={}
+    for i,c in ipairs(RAINBOW_COLS) do
+        table.insert(ks, ColorSequenceKeypoint.new((i-1)/#RAINBOW_COLS, c))
+    end
+    table.insert(ks, ColorSequenceKeypoint.new(1, RAINBOW_COLS[1]))
+    return ColorSequence.new(ks)
+end
+
+local function setRainbowParticles(v)
+    st.fxRainbowParticles=v; rmFx("rainbowParts"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,0,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://241876428"; e.Rate=25
+    e.Lifetime=NumberRange.new(0.8,1.4); e.Speed=NumberRange.new(1,3)
+    e.SpreadAngle=Vector2.new(180,180)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1), NumberSequenceKeypoint.new(1,0)})
+    e.Color=rainbowSeq(); e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.2), NumberSequenceKeypoint.new(1,1)})
+    addFx("rainbowParts",att); addFx("rainbowParts",e)
+end
+
+-- 6) Ауры
+local function setAuraGold(v)
+    st.fxAuraGold=v; rmFx("auraGold"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,1,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://241876428"; e.Rate=40
+    e.Lifetime=NumberRange.new(0.7,1.2); e.Speed=NumberRange.new(1,3)
+    e.SpreadAngle=Vector2.new(180,180)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.2), NumberSequenceKeypoint.new(1,0)})
+    e.Color=ColorSequence.new(Color3.fromRGB(255,215,80), Color3.fromRGB(255,170,30))
+    e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.15), NumberSequenceKeypoint.new(1,1)})
+    addFx("auraGold",att); addFx("auraGold",e)
+end
+
+local function setAuraRainbow(v)
+    st.fxAuraRainbow=v; rmFx("auraRainbow"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,1,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://241876428"; e.Rate=40
+    e.Lifetime=NumberRange.new(0.8,1.4); e.Speed=NumberRange.new(1,3)
+    e.SpreadAngle=Vector2.new(180,180)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.3), NumberSequenceKeypoint.new(1,0)})
+    e.Color=rainbowSeq(); e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.15), NumberSequenceKeypoint.new(1,1)})
+    addFx("auraRainbow",att); addFx("auraRainbow",e)
+end
+
+local function setAuraFire(v)
+    st.fxAuraFire=v; rmFx("auraFire"); if not v then return end
+    local hrp=getHRP(); if not hrp then return end
+    local att=Instance.new("Attachment",hrp); att.Position=Vector3.new(0,1,0)
+    local e=Instance.new("ParticleEmitter",att)
+    e.Texture="rbxassetid://243660358"; e.Rate=50
+    e.Lifetime=NumberRange.new(0.5,1.0); e.Speed=NumberRange.new(2,4)
+    e.SpreadAngle=Vector2.new(180,180); e.Acceleration=Vector3.new(0,4,0)
+    e.Size=NumberSequence.new({NumberSequenceKeypoint.new(0,1.5), NumberSequenceKeypoint.new(1,0)})
+    e.Color=ColorSequence.new(Color3.fromRGB(255,200,60), Color3.fromRGB(255,60,10))
+    e.LightEmission=1
+    e.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.2), NumberSequenceKeypoint.new(1,1)})
+    addFx("auraFire",att); addFx("auraFire",e)
+end
+
+-- 7) Трейлы
+local function mkTrail(colSeq)
+    local hrp=getHRP(); if not hrp then return nil end
+    local a0=Instance.new("Attachment",hrp); a0.Position=Vector3.new(0,1.5,0)
+    local a1=Instance.new("Attachment",hrp); a1.Position=Vector3.new(0,-1.5,0)
+    local t=Instance.new("Trail",hrp)
+    t.Attachment0=a0; t.Attachment1=a1
+    t.Color=colSeq; t.Lifetime=0.4; t.LightEmission=1
+    t.WidthScale=NumberSequence.new(1)
+    t.Transparency=NumberSequence.new({NumberSequenceKeypoint.new(0,0.1), NumberSequenceKeypoint.new(1,1)})
+    return t, a0, a1
+end
+
+local function setTrailFire(v)
+    st.fxTrailFire=v; rmFx("trailFire"); if not v then return end
+    local t,a0,a1=mkTrail(ColorSequence.new(Color3.fromRGB(255,180,60), Color3.fromRGB(255,60,10)))
+    if t then addFx("trailFire",t); addFx("trailFire",a0); addFx("trailFire",a1) end
+end
+local function setTrailIce(v)
+    st.fxTrailIce=v; rmFx("trailIce"); if not v then return end
+    local t,a0,a1=mkTrail(ColorSequence.new(Color3.fromRGB(180,240,255), Color3.fromRGB(120,200,255)))
+    if t then addFx("trailIce",t); addFx("trailIce",a0); addFx("trailIce",a1) end
+end
+local function setTrailRainbow(v)
+    st.fxTrailRainbow=v; rmFx("trailRainbow"); if not v then return end
+    local t,a0,a1=mkTrail(rainbowSeq())
+    if t then addFx("trailRainbow",t); addFx("trailRainbow",a0); addFx("trailRainbow",a1) end
+end
+local function setTrailColor(v)
+    st.fxTrailColor=v; rmFx("trailColor"); if not v then return end
+    local col=st.trailColor or Color3.fromRGB(255,80,200)
+    local t,a0,a1=mkTrail(ColorSequence.new(col, col))
+    if t then addFx("trailColor",t); addFx("trailColor",a0); addFx("trailColor",a1) end
+end
+
+-- 8) Новая вкладка
+local pVisual=addTab("visual","✨","9. ВИЗУАЛ / АТМОСФЕРА")
+tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
+
+addToggle("visual","Снег","Падает снег на экране",st.fxSnow,function(v)
+    st.fxSnow=v; if snowGui then snowGui.Enabled=v end
+end)
+addToggle("visual","Дождь","Падают капли дождя",st.fxRain,function(v)
+    st.fxRain=v; rainGui.Enabled=v
+end)
+
+addToggle("visual","Огненный след","",st.fxFootFire,function(v) setFootFire(v) end)
+addToggle("visual","Ледяной след","",st.fxFootIce,function(v) setFootIce(v) end)
+addToggle("visual","Светящийся след","",st.fxFootGlow,function(v) setFootGlow(v) end)
+
+addToggle("visual","Искры вокруг","",st.fxSparks,function(v) setSparks(v) end)
+addToggle("visual","Пузыри вокруг","",st.fxBubbles,function(v) setBubbles(v) end)
+addToggle("visual","Радужные частицы","",st.fxRainbowParticles,function(v) setRainbowParticles(v) end)
+
+addToggle("visual","Золотая аура","",st.fxAuraGold,function(v) setAuraGold(v) end)
+addToggle("visual","Радужная аура","",st.fxAuraRainbow,function(v) setAuraRainbow(v) end)
+addToggle("visual","Огненная аура","",st.fxAuraFire,function(v) setAuraFire(v) end)
+
+addToggle("visual","Огненный трейл","",st.fxTrailFire,function(v) setTrailFire(v) end)
+addToggle("visual","Ледяной трейл","",st.fxTrailIce,function(v) setTrailIce(v) end)
+addToggle("visual","Радужный трейл","",st.fxTrailRainbow,function(v) setTrailRainbow(v) end)
+addToggle("visual","Цветной трейл","",st.fxTrailColor,function(v) setTrailColor(v) end)
+
+-- Цвет трейла
+local TRAIL_COLORS={
+    {name="РОЗОВЫЙ",col=Color3.fromRGB(255,80,200)},
+    {name="БЕЛЫЙ",col=Color3.fromRGB(255,255,255)},
+    {name="КРАСНЫЙ",col=Color3.fromRGB(255,60,60)},
+    {name="ЗЕЛЁНЫЙ",col=Color3.fromRGB(90,220,110)},
+    {name="ГОЛУБОЙ",col=Color3.fromRGB(80,200,255)},
+    {name="ЖЁЛТЫЙ",col=Color3.fromRGB(255,215,60)},
+    {name="ФИОЛЕТОВЫЙ",col=Color3.fromRGB(180,90,255)},
+}
+local trailColorIdx=1
+
+addAction("visual","Цвет трейла","Переключить цвет","РОЗОВЫЙ",function()
+    trailColorIdx=trailColorIdx%#TRAIL_COLORS+1
+    st.trailColor=TRAIL_COLORS[trailColorIdx].col
+    for _,c in ipairs(allCards) do
+        if c.title=="Цвет трейла" then
+            local b=c.card:FindFirstChildOfClass("TextButton")
+            if b then b.Text=TRAIL_COLORS[trailColorIdx].name end
+        end
+    end
+    if st.fxTrailColor then setTrailColor(true) end
+end)
+
+-- 9) Респавн: пересоздать эффекты
+LP.CharacterAdded:Connect(function(char)
+    char:WaitForChild("HumanoidRootPart",5)
+    task.wait(0.3)
+    if st.fxFootFire then setFootFire(true) end
+    if st.fxFootIce then setFootIce(true) end
+    if st.fxFootGlow then setFootGlow(true) end
+    if st.fxSparks then setSparks(true) end
+    if st.fxBubbles then setBubbles(true) end
+    if st.fxRainbowParticles then setRainbowParticles(true) end
+    if st.fxAuraGold then setAuraGold(true) end
+    if st.fxAuraRainbow then setAuraRainbow(true) end
+    if st.fxAuraFire then setAuraFire(true) end
+    if st.fxTrailFire then setTrailFire(true) end
+    if st.fxTrailIce then setTrailIce(true) end
+    if st.fxTrailRainbow then setTrailRainbow(true) end
+    if st.fxTrailColor then setTrailColor(true) end
+end)
+
+print("[ADMIN_SOFT1 v26] Визуал/Атмосфера + Дым удалён")
