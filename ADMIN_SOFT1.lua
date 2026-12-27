@@ -1,5 +1,5 @@
 -- ============================================================
--- ADMIN_SOFT1 v24 | Часть 1/3 (логика)
+-- ADMIN_SOFT1 v25 | Часть 1/3 (логика)
 -- Ключ: САНТА_123 | ☯ | RightCtrl
 -- ============================================================
 local Players=game:GetService("Players")
@@ -26,7 +26,7 @@ pcall(function()
     end
 end)
 
-for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui"}) do
+for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui"}) do
     local o=PG:FindFirstChild(n); if o then o:Destroy() end
     if uiParent and uiParent~=PG then
         local o2=uiParent:FindFirstChild(n); if o2 then o2:Destroy() end
@@ -916,7 +916,7 @@ _G.ADMIN24={
     fixClouds=fixClouds, Http=Http,
 }
 -- ============================================================
--- ADMIN_SOFT1 v24 | Часть 2/3 (UI + вкладки + карточки)
+-- ADMIN_SOFT1 v25 | Часть 2/3 (UI + вкладки + карточки)
 -- ============================================================
 
 -- AIM LINE
@@ -1243,6 +1243,7 @@ local function addInput(tabId,titleTxt,defVal,cb)
         end
     end)
     table.insert(allCards,{card=card,title=titleTxt,desc=tl,tab=tabId})
+    return tl
 end
 
 applySearch=function()
@@ -1528,9 +1529,9 @@ addAction("fast","ТП к поезду","Train/Поезд","ТП",function()
             end
         end
     end
-end)
+end) 
 -- ============================================================
--- ADMIN_SOFT1 v24 | Часть 3/3 (настройки, пароль, красота, старт)
+-- ADMIN_SOFT1 v25 | Часть 3/3 (настройки, пароль, красота, старт)
 -- ============================================================
 
 -- Кнопка «Назад» для списка игроков
@@ -1891,4 +1892,261 @@ else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v24] OK")
+print("[ADMIN_SOFT1 v25] OK")
+-- ============================================================
+--  ПАТЧ v25 | ESP-вкладка + Трассеры + Скелет + Бокс + Предикция
+-- ============================================================
+
+st.aimVisible=false
+st.aimPredict=false
+st.aimPredictStrength=1
+st.tracers=false
+st.skeleton=false
+st.box2d=false
+st.espColor=Color3.fromRGB(240,244,255)
+st.skelColor=Color3.fromRGB(255,195,55)
+st.tracerColor=Color3.fromRGB(255,60,60)
+st.lineThick=2
+
+local pEsp=addTab("esp","👁","8. ESP")
+tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
+
+addToggle("soft","Аим только по видимым","Raycast: не наводится через стены",st.aimVisible,function(v) st.aimVisible=v end)
+addToggle("soft","Предикция цели","Ведёт прицел с опережением",st.aimPredict,function(v) st.aimPredict=v end)
+addInput("soft","Сила предикции",1,function(v) st.aimPredictStrength=math.clamp(v,0.1,3); return st.aimPredictStrength end)
+
+addToggle("esp","Трассеры","Линия от тебя до игрока",st.tracers,function(v) st.tracers=v end)
+addToggle("esp","Скелет ESP","Кости игроков",st.skeleton,function(v) st.skeleton=v end)
+addToggle("esp","Бокс ESP 2D","Прямоугольник вокруг игрока",st.box2d,function(v) st.box2d=v end)
+
+local ESP_COLORS={
+    {name="БЕЛЫЙ",col=Color3.fromRGB(240,244,255)},
+    {name="КРАСНЫЙ",col=Color3.fromRGB(255,60,60)},
+    {name="ЗЕЛЁНЫЙ",col=Color3.fromRGB(90,220,110)},
+    {name="ГОЛУБОЙ",col=Color3.fromRGB(80,200,255)},
+    {name="ЖЁЛТЫЙ",col=Color3.fromRGB(255,215,60)},
+    {name="ФИОЛЕТОВЫЙ",col=Color3.fromRGB(180,90,255)},
+}
+local espColorIdx=1
+local skelColorIdx=1
+local tracerColorIdx=2
+local thickIdx=2
+local THICKS={1,2,4}
+
+addAction("esp","Цвет ESP","Переключить цвет","БЕЛЫЙ",function()
+    espColorIdx=espColorIdx%#ESP_COLORS+1
+    st.espColor=ESP_COLORS[espColorIdx].col
+    for _,c in ipairs(allCards) do
+        if c.title=="Цвет ESP" then
+            local b=c.card:FindFirstChildOfClass("TextButton")
+            if b then b.Text=ESP_COLORS[espColorIdx].name end
+        end
+    end
+end)
+
+addAction("esp","Цвет скелета","Переключить цвет","КРАСНЫЙ",function()
+    skelColorIdx=skelColorIdx%#ESP_COLORS+1
+    st.skelColor=ESP_COLORS[skelColorIdx].col
+    for _,c in ipairs(allCards) do
+        if c.title=="Цвет скелета" then
+            local b=c.card:FindFirstChildOfClass("TextButton")
+            if b then b.Text=ESP_COLORS[skelColorIdx].name end
+        end
+    end
+end)
+
+addAction("esp","Цвет трассера","Переключить цвет","ЗЕЛЁНЫЙ",function()
+    tracerColorIdx=tracerColorIdx%#ESP_COLORS+1
+    st.tracerColor=ESP_COLORS[tracerColorIdx].col
+    for _,c in ipairs(allCards) do
+        if c.title=="Цвет трассера" then
+            local b=c.card:FindFirstChildOfClass("TextButton")
+            if b then b.Text=ESP_COLORS[tracerColorIdx].name end
+        end
+    end
+end)
+
+addAction("esp","Толщина линий","МЕЛКИЙ / СРЕДНИЙ / БОЛЬШОЙ","СРЕДНИЙ",function()
+    thickIdx=thickIdx%#THICKS+1
+    st.lineThick=THICKS[thickIdx]
+    local names={[1]="МЕЛКИЙ",[2]="СРЕДНИЙ",[3]="БОЛЬШОЙ"}
+    for _,c in ipairs(allCards) do
+        if c.title=="Толщина линий" then
+            local b=c.card:FindFirstChildOfClass("TextButton")
+            if b then b.Text=names[thickIdx] end
+        end
+    end
+end)
+
+-- overlay для трассеров / скелета / боксов
+local espGui=Instance.new("ScreenGui",uiParent)
+espGui.Name="EspOverlayGui"; espGui.ResetOnSpawn=false
+espGui.IgnoreGuiInset=true; espGui.DisplayOrder=57
+espGui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling
+
+local function createLine()
+    local f=Instance.new("Frame",espGui)
+    f.AnchorPoint=Vector2.new(0,0.5); f.BorderSizePixel=0
+    f.BackgroundColor3=st.tracerColor; f.Visible=false
+    return f
+end
+local function createSkLine()
+    local f=Instance.new("Frame",espGui)
+    f.AnchorPoint=Vector2.new(0,0.5); f.BorderSizePixel=0
+    f.BackgroundColor3=st.skelColor; f.Visible=false
+    return f
+end
+local function createBox()
+    local f=Instance.new("Frame",espGui)
+    f.AnchorPoint=Vector2.new(0,0); f.BackgroundTransparency=1; f.BorderSizePixel=0
+    local s=Instance.new("UIStroke",f); s.Color=st.espColor; s.Thickness=st.lineThick
+    return f,s
+end
+
+local tracerPool={}
+local boxPool={}
+local skelPool={}
+local function getTracer(i)
+    if not tracerPool[i] then tracerPool[i]=createLine() end
+    return tracerPool[i]
+end
+local function getBox(i)
+    if not boxPool[i] then
+        local f,s=createBox()
+        boxPool[i]={f=f,s=s}
+    end
+    return boxPool[i]
+end
+local function getSk(i)
+    if not skelPool[i] then skelPool[i]=createSkLine() end
+    return skelPool[i]
+end
+
+local fakePart=Instance.new("Part")
+fakePart.Name="SOFT_PREDICT"
+fakePart.Anchored=true; fakePart.CanCollide=false; fakePart.Transparency=1
+fakePart.Size=Vector3.new(0.1,0.1,0.1)
+fakePart.Parent=WS
+
+local _origGetTarget=getTarget
+getTarget=function(maxD, needVisible)
+    if st.aimVisible and not needVisible then needVisible=true end
+    local t=_origGetTarget(maxD, needVisible)
+    if not t then return nil end
+    if st.aimPredict then
+        local char=t.Parent
+        local hrp=char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
+        local cam=WS.CurrentCamera
+        if hrp and cam and hrp:IsA("BasePart") then
+            local dist=(hrp.Position-cam.CFrame.Position).Magnitude
+            local predict=hrp.Velocity*(dist/1500)*(st.aimPredictStrength or 1)
+            fakePart.Position=hrp.Position+predict
+            return fakePart
+        end
+    end
+    return t
+end
+
+RS.RenderStepped:Connect(function()
+    local cam=WS.CurrentCamera
+    if not cam then return end
+    if not (st.tracers or st.skeleton or st.box2d) then
+        for _,c in ipairs(espGui:GetChildren()) do
+            if c:IsA("Frame") then c.Visible=false end
+        end
+        return
+    end
+    local vpSize=cam.ViewportSize
+
+    -- трассеры
+    local tIdx=0
+    if st.tracers then
+        local cx,cy=vpSize.X*0.5, vpSize.Y-70
+        for _,p in ipairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then
+                local hrp=p.Character:FindFirstChild("HumanoidRootPart")
+                if hrp then
+                    local pos,onScreen=cam:WorldToViewportPoint(hrp.Position)
+                    if onScreen then
+                        tIdx=tIdx+1
+                        local f=getTracer(tIdx)
+                        local dx=pos.X-cx; local dy=pos.Y-cy
+                        local len=math.sqrt(dx*dx+dy*dy)
+                        local ang=math.deg(math.atan2(dy,dx))
+                        f.Position=UDim2.new(0,cx,0,cy)
+                        f.Size=UDim2.new(0,len,0,st.lineThick)
+                        f.Rotation=ang
+                        f.BackgroundColor3=st.tracerColor
+                        f.Visible=true
+                    end
+                end
+            end
+        end
+    end
+    for i=tIdx+1,#tracerPool do tracerPool[i].Visible=false end
+
+    -- боксы + скелет
+    local bIdx=0
+    local skIdx=0
+    if st.box2d or st.skeleton then
+        for _,p in ipairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then
+                local hrp=p.Character:FindFirstChild("HumanoidRootPart")
+                local head=p.Character:FindFirstChild("Head")
+                if hrp and head then
+                    local top,o1=cam:WorldToViewportPoint(head.Position+Vector3.new(0,0.5,0))
+                    local bot,o2=cam:WorldToViewportPoint(hrp.Position-Vector3.new(0,2.5,0))
+                    if o1 and o2 then
+                        local height=math.abs(bot.Y-top.Y)
+                        local width=height*0.55
+                        local cx=(top.X+bot.X)/2
+                        if st.box2d then
+                            bIdx=bIdx+1
+                            local bx=getBox(bIdx)
+                            bx.f.Position=UDim2.new(0,cx-width/2,0,top.Y)
+                            bx.f.Size=UDim2.new(0,width,0,height)
+                            bx.s.Color=st.espColor
+                            bx.s.Thickness=st.lineThick
+                            bx.f.Visible=true
+                        end
+                        if st.skeleton then
+                            local torso=p.Character:FindFirstChild("UpperTorso") or p.Character:FindFirstChild("Torso")
+                            local lArm=p.Character:FindFirstChild("Left Arm") or p.Character:FindFirstChild("LeftUpperArm")
+                            local rArm=p.Character:FindFirstChild("Right Arm") or p.Character:FindFirstChild("RightUpperArm")
+                            local lLeg=p.Character:FindFirstChild("Left Leg") or p.Character:FindFirstChild("LeftUpperLeg")
+                            local rLeg=p.Character:FindFirstChild("Right Leg") or p.Character:FindFirstChild("RightUpperLeg")
+                            local function seg(a,b)
+                                if not a or not b then return end
+                                local pa,oa=cam:WorldToViewportPoint(a.Position)
+                                local pb,ob=cam:WorldToViewportPoint(b.Position)
+                                if oa and ob then
+                                    local dx=pb.X-pa.X; local dy=pb.Y-pa.Y
+                                    local len=math.sqrt(dx*dx+dy*dy)
+                                    local ang=math.deg(math.atan2(dy,dx))
+                                    skIdx=skIdx+1
+                                    local f=getSk(skIdx)
+                                    f.Position=UDim2.new(0,pa.X,0,pa.Y)
+                                    f.Size=UDim2.new(0,len,0,st.lineThick)
+                                    f.Rotation=ang
+                                    f.BackgroundColor3=st.skelColor
+                                    f.Visible=true
+                                end
+                            end
+                            if torso then
+                                if head then seg(head,torso) end
+                                if lArm then seg(torso,lArm) end
+                                if rArm then seg(torso,rArm) end
+                                if lLeg then seg(torso,lLeg) end
+                                if rLeg then seg(torso,rLeg) end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for i=bIdx+1,#boxPool do boxPool[i].f.Visible=false end
+    for i=skIdx+1,#skelPool do skelPool[i].Visible=false end
+end)
+
+print("[ADMIN_SOFT1 v25] Патч ESP применён")
