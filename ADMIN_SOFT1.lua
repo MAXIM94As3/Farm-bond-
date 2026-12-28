@@ -2477,3 +2477,217 @@ LP.CharacterAdded:Connect(function(char)
 end)
 
 print("[ADMIN_SOFT1 v26] Визуал/Атмосфера + Дым удалён")
+-- ============================================================
+--  ПАТЧ v27 | Team Check + Ignore Dead/Knocked + Silent Aim + Шанс
+-- ============================================================
+
+st.aimTeamCheck=true
+st.aimIgnoreDead=true
+st.silentAim=false
+st.silentFov=140
+st.silentChance=100
+
+-- ===== ФИЛЬТР ЦЕЛЕЙ (союзники / мёртвые / нокнутые) =====
+local function isTargetValidChar(char)
+    if not char or char==LP.Character then return false end
+    local p=Players:GetPlayerFromCharacter(char)
+    if p then
+        if st.aimTeamCheck and isAllyPlayer(p) then return false end
+    end
+    if st.aimIgnoreDead then
+        local h=char:FindFirstChildOfClass("Humanoid")
+        if h then
+            if h.Health<=0 then return false end
+            local s=h:GetState()
+            if s==Enum.HumanoidStateType.Dead then return false end
+            if h.Sit or h.PlatformStand then return false end
+        end
+        local attrs={"Knocked","Downed","KO","Dead","IsKnocked","IsDead"}
+        for _,a in ipairs(attrs) do
+            if char:GetAttribute(a)==true or (p and p:GetAttribute(a)==true) then return false end
+        end
+    end
+    return true
+end
+
+-- Оборачиваем getTarget (после v25), чтобы применить фильтр
+local _prevGetTarget=getTarget
+getTarget=function(maxD, needVisible)
+    local t=_prevGetTarget(maxD, needVisible)
+    if t and t.Parent and isTargetValidChar(t.Parent) then
+        return t
+    end
+    -- если старая цель отфильтрована, ищем вручную с фильтром
+    local cam=WS.CurrentCamera; if not cam then return nil end
+    local org=cam.CFrame.Position; local lk=cam.CFrame.LookVector
+    local best,bd=nil,-1
+    local function check(hd)
+        if not hd or not hd:IsA("BasePart") then return end
+        if not isTargetValidChar(hd.Parent) then return end
+        local d=(hd.Position-org).Magnitude
+        if d<=maxD and d>0.5 then
+            local dot=(hd.Position-org).Unit:Dot(lk)
+            if dot>bd and dot>0.80 then
+                if needVisible then
+                    local rp=RaycastParams.new()
+                    rp.FilterType=Enum.RaycastFilterType.Exclude
+                    rp.FilterDescendantsInstances={LP.Character,hd.Parent}
+                    local hit=WS:Raycast(org,hd.Position-org,rp)
+                    if not hit then best,bd=hd,dot end
+                else
+                    best,bd=hd,dot
+                end
+            end
+        end
+    end
+    if st.aimFilter=="all" or st.aimFilter=="players" then
+        for _,p in ipairs(Players:GetPlayers()) do
+            if p~=LP and p.Character then check(pickPart(p.Character)) end
+        end
+    end
+    if st.aimFilter=="all" or st.aimFilter=="entities" then
+        for _,d in ipairs(WS:GetDescendants()) do
+            if d:IsA("Model") and isDedEntity(d) then
+                check(d:FindFirstChild("Head") or d:FindFirstChild("HumanoidRootPart")
+                    or d:FindFirstChild("UpperTorso") or d:FindFirstChild("Torso"))
+            end
+        end
+    end
+    return best
+end
+
+-- ===== КРУЖОК SILENT AIM (возле перекрестия) =====
+local silentGui=Instance.new("ScreenGui",uiParent)
+silentGui.Name="SilentFovGui"; silentGui.ResetOnSpawn=false
+silentGui.IgnoreGuiInset=true; silentGui.DisplayOrder=56
+local silentFrame=Instance.new("Frame",silentGui)
+silentFrame.AnchorPoint=Vector2.new(0.5,0.5)
+silentFrame.Position=UDim2.new(0.5,0,0.5,0)
+silentFrame.BackgroundTransparency=1; silentFrame.BorderSizePixel=0
+silentFrame.Visible=false
+mkCorner(silentFrame,999)
+local silentStroke=Instance.new("UIStroke",silentFrame)
+silentStroke.Color=Color3.fromRGB(255,80,80); silentStroke.Thickness=1.5; silentStroke.Transparency=0.3
+
+local function updSilentCircle()
+    silentFrame.Visible=st.silentAim
+    if st.silentAim then
+        silentFrame.Size=UDim2.new(0, st.silentFov*2, 0, st.silentFov*2)
+    end
+end
+
+-- ===== ПОИСК ЦЕЛИ ДЛЯ SILENT AIM =====
+local function getSilentTarget()
+    if not st.silentAim then return nil end
+    if math.random(1,100) > math.clamp(st.silentChance or 100, 10, 100) then return nil end
+    local cam=WS.CurrentCamera; if not cam then return nil end
+    local vp=cam.ViewportSize
+    local cx,cy=vp.X/2, vp.Y/2
+    local best,bd=nil, st.silentFov or 140
+    for _,p in ipairs(Players:GetPlayers()) do
+        if p~=LP and p.Character and isTargetValidChar(p.Character) then
+            local part=pickPart(p.Character)
+            if part and part:IsA("BasePart") then
+                local pos,onScreen=cam:WorldToViewportPoint(part.Position)
+                if onScreen then
+                    local dx=pos.X-cx; local dy=pos.Y-cy
+                    local dist=math.sqrt(dx*dx+dy*dy)
+                    if dist<=bd then best,bd=part,dist end
+                end
+            end
+        end
+    end
+    return best
+end
+
+-- ===== ХУКИ ДЛЯ SILENT AIM =====
+-- 1) Mouse.Hit / Mouse.Target
+pcall(function()
+    local mouse=LP:GetMouse()
+    local oldIndex
+    oldIndex=hookmetamethod(game,"__index",function(self,key)
+        if st.silentAim and (self==mouse) and (key=="Hit" or key=="Target") then
+            local t=getSilentTarget()
+            if t then
+                if key=="Hit" then return CFrame.new(t.Position) end
+                if key=="Target" then return t end
+            end
+        end
+        return oldIndex(self,key)
+    end)
+end)
+
+-- 2) workspace:Raycast
+if hookfunction and getrawmetatable then
+    pcall(function()
+        local mt=getrawmetatable(WS)
+        local oldRaycast=mt.__index
+        if oldRaycast then
+            hookfunction(oldRaycast,function(self,name)
+                local val=oldRaycast(self,name)
+                if name=="Raycast" and type(val)=="function" then
+                    return newcclosure(function(origin,direction,params)
+                        if st.silentAim then
+                            local t=getSilentTarget()
+                            if t and origin and direction then
+                                local newDir=(t.Position-origin)
+                                if newDir.Magnitude>0.1 then
+                                    return val(self,origin,newDir,params)
+                                end
+                            end
+                        end
+                        return val(self,origin,direction,params)
+                    end)
+                end
+                return val
+            end)
+        end
+    end)
+end
+
+-- 3) Старые FindPartOnRay / FindPartOnRayWithIgnoreList
+pcall(function()
+    local old1=WS.FindPartOnRay
+    if old1 then
+        WS.FindPartOnRay=function(self,ray,ignore)
+            if st.silentAim and ray then
+                local t=getSilentTarget()
+                if t and ray.Origin then
+                    local dir=(t.Position-ray.Origin)
+                    if dir.Magnitude>0.1 then
+                        local r=Ray.new(ray.Origin,dir.Unit*math.max(dir.Magnitude,200))
+                        return old1(self,r,ignore)
+                    end
+                end
+            end
+            return old1(self,ray,ignore)
+        end
+    end
+    local old2=WS.FindPartOnRayWithIgnoreList
+    if old2 then
+        WS.FindPartOnRayWithIgnoreList=function(self,ray,list)
+            if st.silentAim and ray then
+                local t=getSilentTarget()
+                if t and ray.Origin then
+                    local dir=(t.Position-ray.Origin)
+                    if dir.Magnitude>0.1 then
+                        local r=Ray.new(ray.Origin,dir.Unit*math.max(dir.Magnitude,200))
+                        return old2(self,r,list)
+                    end
+                end
+            end
+            return old2(self,ray,list)
+        end
+    end
+end)
+
+RS.RenderStepped:Connect(updSilentCircle)
+
+-- ===== UI ВО ВКЛАДКЕ СОФТ =====
+addToggle("soft","Игнор союзников (Team Check)","Аим не берёт союзников по команде",st.aimTeamCheck,function(v) st.aimTeamCheck=v end)
+addToggle("soft","Игнор мёртвых/нокнутых","Пропускать мёртвых, лежачих, нокнутых",st.aimIgnoreDead,function(v) st.aimIgnoreDead=v end)
+addToggle("soft","Сайлент-аим (кружок у прицела)","Пули летят в цель в круге без поворота камеры",st.silentAim,function(v) st.silentAim=v; updSilentCircle() end)
+addInput("soft","Радиус сайлент-аима (px)",140,function(v) st.silentFov=math.clamp(math.floor(v),40,400); updSilentCircle(); return st.silentFov end)
+addInput("soft","Шанс попадания сайлент-аима (10-100%)",100,function(v) st.silentChance=math.clamp(math.floor(v),10,100); return st.silentChance end)
+
+print("[ADMIN_SOFT1 v27] Team Check + Ignore Dead + Silent Aim")
