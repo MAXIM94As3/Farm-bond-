@@ -1,5 +1,5 @@
 -- ============================================================
--- ADMIN_SOFT1 v26 | Часть 1/3 (логика)
+-- ADMIN_SOFT1 v27-FIX | Часть 1/3 (логика)
 -- Ключ: САНТА_123 | ☯ | RightCtrl
 -- ============================================================
 local Players=game:GetService("Players")
@@ -16,17 +16,10 @@ local Tw=game:GetService("TweenService")
 local LP=Players.LocalPlayer
 local PG=LP:WaitForChild("PlayerGui")
 
+-- ФИКС: всегда используем PlayerGui (раньше gethui/CoreGui ломал отображение)
 local uiParent=PG
-pcall(function()
-    if gethui then uiParent=gethui()
-    elseif syn and syn.protect_gui then uiParent=game:GetService("CoreGui")
-    else
-        local ok,cg=pcall(function() return game:GetService("CoreGui") end)
-        if ok and cg then uiParent=cg end
-    end
-end)
 
-for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui","RainGui"}) do
+for _,n in ipairs({"PasswordScreen","SoftMenu","SnowGui","CrosshairGui","FovCircleGui","AimLineGui","EspOverlayGui","RainGui","SilentFovGui"}) do
     local o=PG:FindFirstChild(n); if o then o:Destroy() end
     if uiParent and uiParent~=PG then
         local o2=uiParent:FindFirstChild(n); if o2 then o2:Destroy() end
@@ -910,7 +903,7 @@ _G.ADMIN24={
     fixClouds=fixClouds, Http=Http,
 }
 -- ============================================================
--- ADMIN_SOFT1 v26 | Часть 2/3 (UI + вкладки + карточки)
+-- ADMIN_SOFT1 v27-FIX | Часть 2/3 (UI + вкладки + карточки)
 -- ============================================================
 
 aimLineGui=Instance.new("ScreenGui",uiParent)
@@ -1516,9 +1509,9 @@ addAction("fast","ТП к поезду","Train/Поезд","ТП",function()
             end
         end
     end
-end)
+end) 
 -- ============================================================
--- ADMIN_SOFT1 v26 | Часть 3/3 (настройки, пароль, красота, старт)
+-- ADMIN_SOFT1 v27-FIX | Часть 3/3 (настройки, пароль, красота, старт)
 -- ============================================================
 
 -- Кнопка «Назад» для списка игроков
@@ -1847,14 +1840,12 @@ end)
 
 searchBox:GetPropertyChangedSignal("Text"):Connect(function() applySearch() end)
 
--- Респавн
 LP.CharacterAdded:Connect(function(char)
     char:WaitForChild("HumanoidRootPart",5); task.wait(0.2)
     if st.noclip then setNoclip(true) end
     if st.fly then st.flyVel,st.flyForce,st.flyGyro=nil,nil,nil; setFly(true) end
 end)
 
--- Хоткей
 UIS.InputBegan:Connect(function(i,gp)
     if gp or not keyOK then return end
     if i.KeyCode==Enum.KeyCode.RightControl then
@@ -1878,7 +1869,7 @@ else
     showPass()
 end
 
-print("[ADMIN_SOFT1 v26] Часть 3 OK")
+print("[ADMIN_SOFT1 v27-FIX] Часть 3 OK")
 -- ============================================================
 --  ПАТЧ v25 | ESP-вкладка + Трассеры + Скелет + Бокс + Предикция
 -- ============================================================
@@ -2134,10 +2125,9 @@ end)
 
 print("[ADMIN_SOFT1 v25] Патч ESP применён")
 -- ============================================================
--- ADMIN_SOFT1 v26 | Часть 4/4 (Визуал/Атмосфера + удаление дыма)
+--  ПАТЧ v26 | Визуал/Атмосфера + удаление "Дым сзади"
 -- ============================================================
 
--- 1) Удаляем "Дым сзади"
 for i=#allCards,1,-1 do
     local c=allCards[i]
     if c and c.title=="Дым сзади" then
@@ -2149,7 +2139,6 @@ st.smoke=false
 pcall(function() setSmoke(false) end)
 pcall(function() applySearch() end)
 
--- 2) Состояния
 st.fxSnow=true
 st.fxRain=false
 st.fxFootFire=false
@@ -2186,7 +2175,6 @@ local function addFx(key, obj)
     table.insert(FX[key], obj)
 end
 
--- 3) Снег / Дождь
 local snowGui=uiParent:FindFirstChild("SnowGui") or PG:FindFirstChild("SnowGui")
 if snowGui then snowGui.Enabled=true end
 
@@ -2224,7 +2212,6 @@ RS.RenderStepped:Connect(function(dt)
     end
 end)
 
--- 4) Следы под ногами
 local function setFootFire(v)
     st.fxFootFire=v; rmFx("footFire"); if not v then return end
     local hrp=getHRP(); if not hrp then return end
@@ -2270,7 +2257,6 @@ local function setFootGlow(v)
     addFx("footGlow",att); addFx("footGlow",e)
 end
 
--- 5) Частицы вокруг
 local function setSparks(v)
     st.fxSparks=v; rmFx("sparks"); if not v then return end
     local hrp=getHRP(); if not hrp then return end
@@ -2325,7 +2311,6 @@ local function setRainbowParticles(v)
     addFx("rainbowParts",att); addFx("rainbowParts",e)
 end
 
--- 6) Ауры
 local function setAuraGold(v)
     st.fxAuraGold=v; rmFx("auraGold"); if not v then return end
     local hrp=getHRP(); if not hrp then return end
@@ -2370,7 +2355,6 @@ local function setAuraFire(v)
     addFx("auraFire",att); addFx("auraFire",e)
 end
 
--- 7) Трейлы
 local function mkTrail(colSeq)
     local hrp=getHRP(); if not hrp then return nil end
     local a0=Instance.new("Attachment",hrp); a0.Position=Vector3.new(0,1.5,0)
@@ -2405,7 +2389,6 @@ local function setTrailColor(v)
     if t then addFx("trailColor",t); addFx("trailColor",a0); addFx("trailColor",a1) end
 end
 
--- 8) Новая вкладка
 local pVisual=addTab("visual","✨","9. ВИЗУАЛ / АТМОСФЕРА")
 tabScroll.CanvasSize=UDim2.new(0,0,0,#tabs*34+10)
 
@@ -2433,7 +2416,6 @@ addToggle("visual","Ледяной трейл","",st.fxTrailIce,function(v) setT
 addToggle("visual","Радужный трейл","",st.fxTrailRainbow,function(v) setTrailRainbow(v) end)
 addToggle("visual","Цветной трейл","",st.fxTrailColor,function(v) setTrailColor(v) end)
 
--- Цвет трейла
 local TRAIL_COLORS={
     {name="РОЗОВЫЙ",col=Color3.fromRGB(255,80,200)},
     {name="БЕЛЫЙ",col=Color3.fromRGB(255,255,255)},
@@ -2457,7 +2439,6 @@ addAction("visual","Цвет трейла","Переключить цвет","Р
     if st.fxTrailColor then setTrailColor(true) end
 end)
 
--- 9) Респавн: пересоздать эффекты
 LP.CharacterAdded:Connect(function(char)
     char:WaitForChild("HumanoidRootPart",5)
     task.wait(0.3)
@@ -2476,10 +2457,9 @@ LP.CharacterAdded:Connect(function(char)
     if st.fxTrailColor then setTrailColor(true) end
 end)
 
-print("[ADMIN_SOFT1 v26] Визуал/Атмосфера + Дым удалён")("UIStroke",silentFrame
-    -- ============================================================
+print("[ADMIN_SOFT1 v26] Визуал/Атмосфера + Дым удалён")
+-- ============================================================
 --  ПАТЧ v27-FIX | Team Check + Ignore Dead/Knocked + Silent FOV (Safe)
---  Без глобальных хуков __index / Raycast (они вызывали C stack overflow)
 -- ============================================================
 
 st.aimTeamCheck=true
@@ -2510,7 +2490,6 @@ local function isTargetValidChar(char)
     return true
 end
 
--- Фильтр для обычного getTarget (аимбот / триггер)
 local _prevGetTargetFix=getTarget
 getTarget=function(maxD, needVisible)
     local cam=WS.CurrentCamera; if not cam then return nil end
@@ -2551,7 +2530,6 @@ getTarget=function(maxD, needVisible)
     return best
 end
 
--- Кружок FOV для Silent Aim (только визуал)
 local silentGui=Instance.new("ScreenGui",uiParent)
 silentGui.Name="SilentFovGui"; silentGui.ResetOnSpawn=false
 silentGui.IgnoreGuiInset=true; silentGui.DisplayOrder=56
